@@ -641,7 +641,7 @@ body.dashboard-page { padding: 0; }
   .dash-main .tl-chart { height: 300px; }
 }
 
-/* ---- Sprint 4: gene search (US-5), reaction table (US-9), lifespan chart (US-3) ---- */
+/* ---- Sprint 8: gene search (US-5), reaction table (US-9), lifespan chart (US-3) ---- */
 .search-row { display: flex; gap: 0.5rem; margin-top: 0.4rem; }
 .search-row input[type="search"] {
   flex: 1; min-width: 0; padding: 0.45rem 0.6rem; font: inherit;

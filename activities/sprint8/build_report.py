@@ -1,6 +1,6 @@
-"""Builds activities/sprint4/Sprint4_Report.docx from the real Sprint 4 artifacts.
+"""Builds activities/sprint8/Sprint8_Report.docx from the real Sprint 8 artifacts.
 
-    python activities/sprint4/build_report.py
+    python activities/sprint8/build_report.py
 """
 import json
 import xml.etree.ElementTree as ET
@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SEC = HERE / "security"
 SHOTS = HERE / "screenshots"
-OUT = HERE / "Sprint4_Report.docx"
+OUT = HERE / "Sprint8_Report.docx"
 REPO = "https://github.com/mxl6w94/C.elegans-longevity-simulation"
 CI_RUN_1 = f"{REPO}/actions/runs/46579071531"
 CI_RUN_2 = f"{REPO}/actions/runs/46579352484"
@@ -165,10 +165,10 @@ def actuals():
 ACT = actuals()
 
 # --------------------------------------------------------------- title --
-doc.add_heading("Sprint 4 Report: C. elegans Longevity Simulator", 0)
-p("CSC 450 · Sprint 4 (Nov 17 to 30, 2026) · Team: Michael LeBlanc, Tyler Bullard, Caleb Walton")
-p("Branch: sprint-4 on " + REPO)
-p("Sprint 4 summary: all 6 stories done (30 of 30 points). Status on Nov 30: on time. "
+doc.add_heading("Sprint 8 Report: C. elegans Longevity Simulator", 0)
+p("CSC 450 · Sprint 8 (Nov 17 to 30, 2026) · Team: Michael LeBlanc, Tyler Bullard, Caleb Walton")
+p("Branch: sprint-8 on " + REPO)
+p("Sprint 8 summary: all 6 stories done (30 of 30 points). Status on Nov 30: on time. "
   "The web app now shows the rebuilt model instead of lifespan predictions, runs in Docker, "
   "and passes CI (tests, Semgrep, Docker smoke test) on every push.")
 
@@ -209,9 +209,9 @@ p("Owners follow the team's Sprint 3 roles (Michael: model, Tyler: security and 
 
 # --------------------------------------------------------- 2. design --
 doc.add_heading("2. Software design", 1)
-image(SHOTS / "architecture_sprint4.png", 6.5, "Sprint 4 architecture: the model runs offline and writes CSV results; the containerized web app only reads them; CI tests every push.")
+image(SHOTS / "architecture_sprint8.png", 6.5, "Sprint 8 architecture: the model runs offline and writes CSV results; the containerized web app only reads them; CI tests every push.")
 doc.add_heading("Modules and components", 2)
-table(["Module", "Components", "Change in Sprint 4"], [
+table(["Module", "Components", "Change in Sprint 8"], [
     ("rebuild/wormstate (model)", "data.py (load model + microarray), expression.py (gene tests, GPR → reaction "
      "ratios), network.py (reference, closest-match fit, ranges, shuffle test), pathways.py (KEGG), lifespan.py, "
      "report.py; run.py driver", "New. Replaces the science in core/."),
@@ -240,7 +240,7 @@ suite = junit if junit.tag == "testsuite" else junit.find("testsuite")
 p(f"Automated with pytest (web/tests/test_app.py, rebuild/tests/test_method.py). Last local run: "
   f"{suite.get('tests')} tests, {suite.get('failures')} failures, {suite.get('errors')} errors. "
   "The same tests pass in CI on every push.")
-p("Precondition for TC-1 to TC-16: app started from the sprint-4 branch with rebuild/results present.")
+p("Precondition for TC-1 to TC-16: app started from the sprint-8 branch with rebuild/results present.")
 tcs = [
     ("TC-1", "US-9", "Success", "Choose daf-2, Show results", "Fit tile 'Better than random' (p = 0.025); 69 verified changes; 12-row table"),
     ("TC-2", "US-9", "Failure", "Choose rsks-1", "'Not clearly better than random' (p = 0.522)"),
@@ -259,7 +259,7 @@ tcs = [
     ("TC-15", "Input", "Failure", "Wild type + daf-2", "'can't be combined' message"),
     ("TC-16", "Input", "Failure", "genes=<script>alert(1)</script>", "'isn't in the dataset'; not echoed"),
     ("TC-17", "US-11", "Success", "docker run; GET / and ?genes=daf-2&show=1", "200; result page; container healthy; uid 10001 (not root)"),
-    ("TC-18", "US-10", "Success", "git push to sprint-4", "CI run: 4 of 4 jobs succeed"),
+    ("TC-18", "US-10", "Success", "git push to sprint-8", "CI run: 4 of 4 jobs succeed"),
     ("TC-19", "US-12", "Success", "pytest rebuild/tests", "11 tests reproduce MATH_FROM_ZERO toy examples"),
 ]
 table(["ID", "Story", "Type", "Steps (test values)", "Expected", "Actual", "Pass"],
@@ -284,7 +284,7 @@ table(["Finding", "File:line", "Severity", "Assessment", "Action"], [
 ], widths=[1.2, 1.2, 0.6, 2.3, 1.6], size=8.5)
 p(f"Before: {len(before['results'])} findings. After: {len(after['results'])} findings "
   "(527 rules, 93 files). Semgrep now runs in CI with --error, so a new finding fails the build. "
-  "Raw output: activities/sprint4/security/semgrep_*.json.")
+  "Raw output: activities/sprint8/security/semgrep_*.json.")
 
 doc.add_heading("4.2 OWASP ZAP (DAST)", 2)
 
@@ -313,14 +313,14 @@ table(["Alert (before)", "Risk", "Count", "Decision"],
 table(["Alert (after)", "Risk", "Count"], zap_rows("zap_after.json"), widths=[3.5, 1.2, 0.8], size=8.5)
 p("Before: 0 failures, 6 warnings (4 Low), 62 passed. After: 0 failures, 0 Low, 4 informational, 64 passed. "
   "'Non-Storable Content' after the fix is ZAP noting the new no-store rule. Reports: "
-  "activities/sprint4/security/zap_before.html and zap_after.html.")
+  "activities/sprint8/security/zap_before.html and zap_after.html.")
 
 # ------------------------------------------------------------- 5. CI --
 doc.add_heading("5. Continuous integration (GitHub Actions)", 1)
 code((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
 p(f"First run (all green, 4 deprecation warnings): {CI_RUN_1}")
 p(f"After the fix (all green, no warnings): {CI_RUN_2}")
-image(SHOTS / "ci_run_success.png", 6.2, "Successful CI run on sprint-4: web tests, model tests, Semgrep, Docker build + smoke test.")
+image(SHOTS / "ci_run_success.png", 6.2, "Successful CI run on sprint-8: web tests, model tests, Semgrep, Docker build + smoke test.")
 
 # --------------------------------------------------------- 6. Docker --
 doc.add_heading("6. Docker", 1)
@@ -359,14 +359,14 @@ def _git(*args):
 
 p("Commit history (from git). All-time commits per author, all branches:", size=10)
 code(_git("shortlog", "-sn", "--all"), 9)
-p("Sprint 4 commits on the sprint-4 branch:", size=10)
-code(_git("log", "--format=%h %ad %an  %s", "--date=format-local:%Y-%m-%d %H:%M", "main..sprint-4"), 8)
-p("All Sprint 4 code was committed from Michael's machine with an AI assistant (Claude Code), so every "
-  "sprint-4 commit carries Michael's name and a Claude co-author line. Story ownership, review and testing "
+p("Sprint 8 commits on the sprint-8 branch:", size=10)
+code(_git("log", "--format=%h %ad %an  %s", "--date=format-local:%Y-%m-%d %H:%M", "main..sprint-8"), 8)
+p("All Sprint 8 code was committed from Michael's machine with an AI assistant (Claude Code), so every "
+  "sprint-8 commit carries Michael's name and a Claude co-author line. Story ownership, review and testing "
   "followed the roles in the table above. GitHub shows these commits as Dec 1 because it uses UTC; in local "
   "time (EST) all story work was committed by 23:59 on Nov 30, and only the report itself was committed at "
   "00:05 on Dec 1.", size=10)
-image(SHOTS / "commits_sprint4.png", 6.2, "Commit history on the sprint-4 branch (GitHub).")
+image(SHOTS / "commits_sprint8.png", 6.2, "Commit history on the sprint-8 branch (GitHub).")
 
 # ------------------------------------------------------- 10. AI use --
 doc.add_heading("10. AI use and reflection", 1)

@@ -1,4 +1,4 @@
-"""C. elegans metabolism explorer (Sprint 4).
+"""C. elegans metabolism explorer (Sprint 8).
 
 Shows the rebuilt model's results (rebuild/results) for the five worm types in
 GSE52340:
@@ -81,7 +81,7 @@ SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
-    # Added after the Sprint 4 OWASP ZAP scan (alerts 10063 and 90004):
+    # Added after the Sprint 8 OWASP ZAP scan (alerts 10063 and 90004):
     # the page needs no camera, microphone, location or payment access, and
     # every resource it loads is from this site, so cross-origin use is closed.
     "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",

@@ -129,7 +129,7 @@ New results are written to `core/results/`. Restart the website to pick them up.
 | `FileNotFoundError` for a file in `core/results` | Run the pipeline once (step 4) to regenerate the results. |
 | First pipeline run on Windows fails with `DLL load failed ... Application Control policy` | Windows Smart App Control is checking the new SciPy files. Run the launcher again; it passes on the second try. |
 
-## Run with Docker (Sprint 4)
+## Run with Docker (Sprint 8)
 
 The web app and the model's finished results are packaged in one image. Docker Desktop must be running.
 

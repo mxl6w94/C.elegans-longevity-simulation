@@ -1,4 +1,4 @@
-# C. elegans metabolism explorer: web app in a container (Sprint 4, US-11).
+# C. elegans metabolism explorer: web app in a container (Sprint 8, US-11).
 #
 #   docker build -t celegans-web .
 #   docker run --rm -p 8000:8000 celegans-web      ->  http://localhost:8000

@@ -1,5 +1,5 @@
 @startuml
-title Sprint 4 architecture
+title Sprint 8 architecture
 skinparam componentStyle rectangle
 skinparam shadowing false
 skinparam defaultFontName Arial

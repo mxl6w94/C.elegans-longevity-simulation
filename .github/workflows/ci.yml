@@ -1,4 +1,4 @@
-# Continuous integration (Sprint 4, US-10).
+# Continuous integration (Sprint 8, US-10).
 # Runs on every push and every pull request: web tests, model tests,
 # a Semgrep security scan, and a Docker build + smoke test.
 name: CI

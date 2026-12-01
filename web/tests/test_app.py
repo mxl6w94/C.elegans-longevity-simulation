@@ -1,4 +1,4 @@
-"""Web app tests. Test IDs (TC-n) match the Sprint 4 report.
+"""Web app tests. Test IDs (TC-n) match the Sprint 8 report.
 
 Run from the project root:  python -m pytest web/tests -v
 (or from web/:  python -m unittest discover -s tests -v)
