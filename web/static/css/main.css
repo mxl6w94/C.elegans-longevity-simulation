@@ -542,6 +542,12 @@ body.dashboard-page { padding: 0; }
 
 /* Selected worm: name, summary tiles and note */
 .dash-result { --accent: var(--primary-color); }
+/* One class per genotype instead of an inline style, so the CSP can forbid inline styles. */
+.dash-result.g-wild-type { --accent: var(--g-wild-type); }
+.dash-result.g-rsks-1 { --accent: var(--g-rsks-1); }
+.dash-result.g-daf-2 { --accent: var(--g-daf-2); }
+.dash-result.g-daf-2-rsks-1 { --accent: var(--g-daf-2-rsks-1); }
+.dash-result.g-triple { --accent: var(--g-triple); }
 
 .dash-result-head {
   display: flex;
@@ -634,3 +640,20 @@ body.dashboard-page { padding: 0; }
   .dash-header { padding: 1rem; }
   .dash-main .tl-chart { height: 300px; }
 }
+
+/* ---- Sprint 4: gene search (US-5), reaction table (US-9), lifespan chart (US-3) ---- */
+.search-row { display: flex; gap: 0.5rem; margin-top: 0.4rem; }
+.search-row input[type="search"] {
+  flex: 1; min-width: 0; padding: 0.45rem 0.6rem; font: inherit;
+  border: 1px solid var(--border-color); border-radius: 6px;
+  background: var(--surface-color); color: inherit;
+}
+.gene-hits { list-style: none; padding: 0; margin: 0.6rem 0 0; display: grid; gap: 0.8rem; }
+.gene-table { width: 100%; margin-top: 0.3rem; font-size: 0.9rem; }
+.table-wrap { overflow-x: auto; }
+.rxn-table { width: 100%; font-size: 0.92rem; }
+.rxn-table td:nth-child(n+2) { white-space: nowrap; }
+.dir-up { color: var(--g-triple); font-weight: 600; }
+.dir-down { color: var(--g-daf-2); font-weight: 600; }
+.dash-result h3 { margin: 1.2rem 0 0.4rem; }
+.ls-chart { position: relative; height: 320px; }

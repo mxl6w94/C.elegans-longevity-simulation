@@ -3,21 +3,22 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Worm Lifespan</title>
+  <title>Worm Metabolism Explorer</title>
 
   <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
   <script src="{{ url_for('static', filename='scripts/main.js') }}" defer></script>
   {% if result %}
     <script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}" defer></script>
-    <script src="{{ url_for('static', filename='scripts/timelapse.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='scripts/lifespan.js') }}" defer></script>
   {% endif %}
 </head>
 <body class="dashboard-page">
   <header class="dash-header">
-    <h1>C. elegans lifespan predictor</h1>
+    <h1>C. elegans metabolism explorer</h1>
     <p class="intro">
-      This site estimates how long a small roundworm, <em>C. elegans</em>, lives when some of its
-      genes are changed. Pick a worm on the left and press Predict.
+      Long-lived mutant worms switch their genes on and off differently. This site shows what our model
+      says that changes in the worm's chemistry, and how sure we are. Pick a worm on the left and press
+      Show results.
     </p>
   </header>
 
@@ -25,7 +26,7 @@
     <!-- Left: controls and explanations -->
     <aside class="dash-sidebar">
       <section class="card panel">
-        <form method="post">
+        <form method="get" action="{{ url_for('index') }}">
           <fieldset>
             <legend>Choose a worm</legend>
 
@@ -42,161 +43,176 @@
               </label>
             {% endfor %}
           </fieldset>
-
-          <button class="btn-block">Predict</button>
+          <input type="hidden" name="show" value="1">
+          <button class="btn-block">Show results</button>
         </form>
 
         {% if error %}<p class="alert alert-error" role="alert">{{ error }}</p>{% endif %}
+      </section>
+
+      <section class="card panel" id="gene-search">
+        <form method="get" action="{{ url_for('index') }}#gene-search" role="search">
+          <label for="q"><strong>Search a gene</strong></label>
+          <p class="hint">Type part of a gene name, such as <em>acs</em> or <em>fat-</em>.
+            {{ n_measured }} metabolic genes were measured.</p>
+          <div class="search-row">
+            <input type="search" id="q" name="q" value="{{ query }}" maxlength="40"
+                   autocomplete="off" spellcheck="false">
+            <button class="btn">Search</button>
+          </div>
+        </form>
+        {% if search_error %}<p class="alert alert-error" role="alert">{{ search_error }}</p>{% endif %}
+        {% if search %}
+          {% if not search.hits %}
+            <p class="alert alert-warning" role="status">No measured gene matches “{{ search.query }}”.</p>
+          {% else %}
+            <p class="muted" role="status">
+              {{ search.total }} gene{{ '' if search.total == 1 else 's' }} match “{{ search.query }}”{% if search.total > search.hits|length %}; showing the first {{ search.hits|length }}{% endif %}.
+              <strong>Clear change</strong> means at least 1.5-fold and q &lt; 0.05.
+            </p>
+            <ul class="gene-hits">
+              {% for g in search.hits %}
+                <li>
+                  <strong>{{ g.name }}</strong> <span class="muted">{{ g.id }}</span>
+                  <table class="gene-table">
+                    <thead><tr><th scope="col">Worm</th><th scope="col">Change</th><th scope="col">Clear?</th></tr></thead>
+                    <tbody>
+                      {% for c in g.changes %}
+                        <tr>
+                          <td>{{ c.genotype }}</td>
+                          <td>{{ "%.2f"|format(c.fold) }}&times;</td>
+                          <td>{{ "Yes" if c.clear else "No" }}</td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        {% endif %}
       </section>
 
       <section class="card panel panel-quiet">
         <details class="explainer">
           <summary>How does this work?</summary>
           <ol>
-            <li>Researchers measured how active each gene was in five kinds of worms: normal worms and four
-                strains with changed genes.</li>
-            <li>Those measurements go into a computer model of the worm's metabolism (the chemical reactions
-                that keep it alive), which works out how fast the worm can grow.</li>
-            <li>From the model's output, the site estimates how quickly the worm ages and how long a typical
-                worm of that kind lives.</li>
+            <li>Researchers measured how active each gene was in five kinds of worms (47 samples, all day-2
+                adults).</li>
+            <li>For each mutant we keep only genes that clearly changed and turn them into targets for the
+                chemical reactions those genes' enzymes run.</li>
+            <li>A map of 2,230 worm reactions finds the balanced set of flows closest to those targets.
+                Many answers tie, so we keep each reaction's range.</li>
+            <li>A reaction counts as changed only if the mutant's range and the normal worm's range don't
+                overlap. A shuffle test checks the result against random gene changes.</li>
           </ol>
         </details>
 
-        <details class="explainer">
-          <summary>What do the results mean?</summary>
+        <details class="explainer" id="model-limits">
+          <summary>Limits of this model</summary>
           <ul>
-            <li><strong>Median lifespan</strong> is the age at which half the worms have died. It's in the
-                model's time units, not days.</li>
-            <li><strong>Mean lifespan</strong> is the average age at death across all the worms.</li>
-            <li><strong>Growth compared with a normal worm</strong>: 1.0000 means the same as a normal worm,
-                and lower means slower.</li>
+            <li>It <strong>does not predict lifespan</strong>. It describes the worm's chemistry at one
+                moment and has no clock in it. Lifespans on this site are lab measurements.</li>
+            <li>Gene activity is a hint about how much enzyme there is, not a measurement of it.</li>
+            <li>Only the five worm types in the dataset are covered. 787 of the map's 1,314 genes were
+                measured.</li>
           </ul>
         </details>
-
-        <p class="muted footnote">
-          These numbers come from a research model, not lab measurements. The model only covers the five
-          worm types in the dataset, so other gene combinations can't be predicted yet.
-        </p>
       </section>
     </aside>
 
-    <!-- Right: results and the time-lapse graph -->
+    <!-- Right: results -->
     <main class="dash-main">
       {% if result %}
-        <section class="dash-result" style="--accent: var({{ result.color_var }})" aria-live="polite">
+        <section class="dash-result {{ result.color_var[2:] }}" aria-live="polite">
           <div class="dash-result-head">
             <span class="dash-swatch" aria-hidden="true"></span>
             <h2>{{ result.name }}</h2>
           </div>
 
-          <div class="tiles">
-            <div class="tile">
-              <span class="tile-label">Median lifespan</span>
-              <span class="tile-value">{{ "%.2f"|format(result.median) }}<small> units</small></span>
-              {% if result.is_wild_type %}
-                <span class="tile-delta">Baseline</span>
-              {% elif result.median_pct|abs < 0.0005 %}
-                <span class="tile-delta">Same as normal worm</span>
-              {% else %}
-                <span class="tile-delta {{ 'up' if result.median_pct > 0 else 'down' }}">
-                  {{ "&#9650;"|safe if result.median_pct > 0 else "&#9660;"|safe }}
-                  {{ "%+.3f"|format(result.median_pct) }}% vs normal worm
-                </span>
-              {% endif %}
-            </div>
-
-            <div class="tile">
-              <span class="tile-label">Mean lifespan</span>
-              <span class="tile-value">{{ "%.2f"|format(result.mean) }}<small> units</small></span>
-              {% if result.is_wild_type %}
-                <span class="tile-delta">Baseline</span>
-              {% elif result.mean_pct|abs < 0.0005 %}
-                <span class="tile-delta">Same as normal worm</span>
-              {% else %}
-                <span class="tile-delta {{ 'up' if result.mean_pct > 0 else 'down' }}">
-                  {{ "&#9650;"|safe if result.mean_pct > 0 else "&#9660;"|safe }}
-                  {{ "%+.3f"|format(result.mean_pct) }}% vs normal worm
-                </span>
-              {% endif %}
-            </div>
-
-            <div class="tile">
-              <span class="tile-label">Growth vs normal worm</span>
-              <span class="tile-value">{{ "%.4f"|format(result.growth) }}<small>&times;</small></span>
-              {% if result.is_wild_type %}
-                <span class="tile-delta">Baseline</span>
-              {% elif result.growth_pct|abs < 0.0005 %}
-                <span class="tile-delta">Same as normal worm</span>
-              {% else %}
-                <span class="tile-delta neutral">{{ "%+.3f"|format(result.growth_pct) }}% growth rate</span>
-              {% endif %}
-            </div>
-          </div>
-
           {% if result.is_wild_type %}
-            <p class="note">This is the baseline. Every other worm's results are compared with these numbers.</p>
-          {% elif result.matches_wild_type %}
-            <p class="note">
-              This estimate is the same as for a normal worm. The {{ 'changed genes' if result.gene_count > 1 else 'gene' }} may still matter: the model just
-              didn't find a change in metabolism large enough to move the estimate.
-            </p>
+            <p class="note">This is the normal worm. Every mutant's chemistry is compared with it, so it has
+              no changed reactions of its own.</p>
           {% else %}
+            {% set m = result.model %}
+            <div class="tiles">
+              <div class="tile">
+                <span class="tile-label">Fit to the chemistry map</span>
+                <span class="tile-value">{{ "%.1f"|format(m.miss) }}<small> total miss</small></span>
+                <span class="tile-delta {{ 'up' if m.beats_random else 'neutral' }}">
+                  {% if m.beats_random %}Better than random{% else %}Not clearly better than random{% endif %}
+                  (random: {{ "%.1f"|format(m.random_miss) }}, p = {{ "%.3f"|format(m.p) }})
+                </span>
+              </div>
+              <div class="tile">
+                <span class="tile-label">Reactions with a verified change</span>
+                <span class="tile-value">{{ m.n_up + m.n_down }}</span>
+                <span class="tile-delta neutral">{{ m.n_up }} up, {{ m.n_down }} down</span>
+              </div>
+              <div class="tile">
+                <span class="tile-label">Mean lifespan (lab measurement)</span>
+                {% if result.lifespan.times is not none %}
+                  <span class="tile-value">{{ "%.1f"|format(result.lifespan.times) }}<small>&times; normal</small></span>
+                  <span class="tile-delta neutral">{{ "%+.0f"|format(result.lifespan.pct) }}% (Chen et al. 2013)</span>
+                {% else %}
+                  <span class="tile-value">&mdash;</span>
+                  <span class="tile-delta neutral">No number printed; the extra lifespan is lost</span>
+                {% endif %}
+              </div>
+            </div>
+
             <p class="note">
-              The current model finds only very small differences between worm types, so the lifespans
-              look almost the same. The sign of the difference is the useful part: a plus means this worm
-              is estimated to live a little longer than a normal one.
+              <strong>Total miss</strong> is how far the best balanced set of flows lands from the
+              gene-based targets (lower fits better). Random is the median of {{ n_shuffles }} shuffles, where
+              the same gene changes were given to random genes. We call a result better than random when
+              p &lt; {{ p_cutoff }}.
             </p>
+
+            <h3>Biggest verified changes</h3>
+            {% if m.reactions %}
+              <div class="table-wrap">
+                <table class="rxn-table">
+                  <thead>
+                    <tr><th scope="col">Reaction</th><th scope="col">Change</th>
+                        <th scope="col">Normal range</th><th scope="col">Mutant range</th></tr>
+                  </thead>
+                  <tbody>
+                    {% for r in m.reactions %}
+                      <tr>
+                        <td>{{ r.name }} <span class="muted">{{ r.id }}</span></td>
+                        <td class="dir-{{ r.direction }}">{{ "&#9650; up"|safe if r.direction == "up" else "&#9660; down"|safe }}</td>
+                        <td>{{ r.normal }}</td>
+                        <td>{{ r.mutant }}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+              <p class="muted footnote">Flows are in the model's units (mmol per gram per hour). Showing up to 12, largest first.</p>
+            {% else %}
+              <p class="note">No reaction's range separates from the normal worm's.</p>
+            {% endif %}
           {% endif %}
         </section>
 
-        <section class="card timelapse" id="timelapse"
-                 data-genotype="{{ result.genotype }}"
-                 data-curves-url="{{ url_for('api_curves') }}">
-          <div class="tl-header">
-            <h2>Watch the worms age</h2>
-            <div class="tl-views" role="group" aria-label="Graph view">
-              <button type="button" class="btn btn-secondary" data-view="survival" aria-pressed="true">Survival</button>
-              <button type="button" class="btn btn-secondary" data-view="diff" aria-pressed="false">Difference from normal worm</button>
-            </div>
-          </div>
-          <p class="muted tl-caption" id="tl-caption"></p>
-          <p class="alert alert-error" id="tl-status" role="alert" hidden></p>
-
-          <div class="tl-body">
-            <div class="tl-chart">
-              <canvas id="tl-canvas" role="img" aria-label="Predicted survival over model time"></canvas>
-            </div>
-            <div class="tl-pops" id="tl-pops"></div>
-          </div>
-
-          <div class="tl-controls">
-            <button type="button" class="btn" id="tl-play">Play</button>
-            <input type="range" id="tl-scrub" min="0" max="199" step="1" value="0" aria-label="Model time">
-            <span class="tl-time" id="tl-time">Model time 0.0</span>
-            <label class="tl-inline">Speed
-              <select id="tl-speed">
-                <option value="0.5">0.5&times;</option>
-                <option value="1" selected>1&times;</option>
-                <option value="2">2&times;</option>
-                <option value="4">4&times;</option>
-              </select>
-            </label>
-            <label class="tl-inline"><input type="checkbox" id="tl-all"> Show all worm types</label>
-          </div>
-
-          <p class="muted tl-footnote">
-            Each panel shows 100 worms, so one worm stands for 1% of the population. A worm fades out when the
-            model predicts it has died by that time. Differences smaller than one worm only show up in the
-            numbers under each panel. Time is in the model's own units, not days.
-          </p>
+        <section class="card" id="lifespan" data-genotype="{{ result.genotype }}"
+                 data-url="{{ url_for('api_lifespan') }}">
+          <h2>Published lifespans (measured, not predicted)</h2>
+          <p class="muted">Mean lifespan compared with normal worms, from Chen et al. (2013), Cell Reports
+            5:1600&ndash;1610. Our model does not predict these numbers.</p>
+          <p class="alert alert-error" id="ls-status" role="alert" hidden></p>
+          <div class="ls-chart"><canvas id="ls-canvas" role="img"
+               aria-label="Bar chart of published mean lifespan relative to normal worms"></canvas></div>
+          <p class="muted footnote">The daf-16 + daf-2 + rsks-1 worm has no bar: the paper reports that
+            daf-16 removes the extra lifespan but prints no number.</p>
         </section>
       {% else %}
         <section class="card dash-empty">
           <svg class="dash-empty-worm" viewBox="0 0 28 18" aria-hidden="true"><path d="M3 12 C 7 4, 11 4, 14 10 S 21 16, 25 8"/></svg>
           <h2>Your results will appear here</h2>
           <p class="muted">
-            Choose a worm on the left and press Predict. You'll get its predicted lifespan and growth, and a
-            time-lapse of a population of 100 worms aging next to normal worms.
+            Choose a worm on the left and press Show results. You'll see which reactions our model finds
+            changed, whether that beats random gene changes, and the worm's lab-measured lifespan.
           </p>
         </section>
       {% endif %}

@@ -92,6 +92,8 @@ flask --app app run --debug
 
 Open <http://127.0.0.1:5000> in your browser. `--debug` reloads the server when you save a file. Press `Ctrl+C` in the terminal to stop it.
 
+> **Local development only.** Never use `--debug` on a public server: its debugger lets anyone who reaches an error page run code on the machine. On a server, run the app with a production server such as Gunicorn (`gunicorn app:app`) with debug off.
+
 Next time, you only need to activate the environment and run the server:
 
 ```
@@ -126,3 +128,18 @@ New results are written to `core/results/`. Restart the website to pick them up.
 | `Address already in use` / port 5000 busy | Run on another port: `flask --app app run --debug --port 5001`. On macOS, AirPlay Receiver also uses port 5000. |
 | `FileNotFoundError` for a file in `core/results` | Run the pipeline once (step 4) to regenerate the results. |
 | First pipeline run on Windows fails with `DLL load failed ... Application Control policy` | Windows Smart App Control is checking the new SciPy files. Run the launcher again; it passes on the second try. |
+
+## Run with Docker (Sprint 4)
+
+The web app and the model's finished results are packaged in one image. Docker Desktop must be running.
+
+```
+docker build -t celegans-web .
+docker run --rm -p 8000:8000 celegans-web
+```
+
+Open <http://localhost:8000>. Press `Ctrl+C` to stop. The container serves results that were already computed in `rebuild/results`; to recompute them, run `python rebuild/run.py` (about an hour) and rebuild the image.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push and pull request: the web tests, the model tests, a Semgrep scan, and a Docker build with a smoke test.

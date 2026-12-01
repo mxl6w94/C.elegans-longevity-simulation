@@ -1,12 +1,27 @@
+"""C. elegans metabolism explorer (Sprint 4).
+
+Shows the rebuilt model's results (rebuild/results) for the five worm types in
+GSE52340:
+  US-9  which reactions the model finds changed, and whether the gene changes
+        fit the chemistry map better than random (shuffle test)
+  US-3  published lifespans, shown as lab measurements (the model does not
+        predict lifespan)
+  US-5  gene search: how a measured gene changed in each mutant
+"""
+
+import re
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 from flask import Flask, jsonify, render_template, request
 
-RESULTS = Path(__file__).resolve().parent.parent / "core" / "results"
+ROOT = Path(__file__).resolve().parent.parent
+RESULTS = ROOT / "rebuild" / "results"
+DATA = ROOT / "rebuild" / "data"
+SETTING = "adult_biomass"  # main setting of the rebuilt model (see rebuild/README.md)
 
 WILD_TYPE = "wild type"
+MUTANTS = ["rsks-1", "daf-2", "daf-2 rsks-1", "daf-16; daf-2 rsks-1"]
 
 # Options shown on the page, in order, with a plain-language hint for each.
 OPTIONS = [
@@ -17,7 +32,6 @@ OPTIONS = [
 ]
 
 # Gene combinations the dataset covers, mapped to the pipeline's genotype names.
-# Wild type is the empty set: no genes changed.
 GENOTYPES = {
     frozenset(): WILD_TYPE,
     frozenset({"rsks-1"}): "rsks-1",
@@ -34,8 +48,6 @@ DISPLAY_NAMES = {
     "daf-16; daf-2 rsks-1": "daf-16 + daf-2 + rsks-1",
 }
 
-# Each genotype's color is a CSS variable (see static/css/main.css), so the
-# high-contrast palette switches with the light/dark theme.
 COLORS = {
     WILD_TYPE: "--g-wild-type",
     "rsks-1": "--g-rsks-1",
@@ -48,74 +60,131 @@ ERROR_NOTHING = "Select at least one gene, or choose Wild type."
 ERROR_WT_MIXED = "Wild type means no genes are changed, so it can't be combined with other genes."
 ERROR_UNKNOWN = ("That combination isn't in the dataset. You can choose wild type, daf-2, rsks-1, "
                  "daf-2 with rsks-1, or all three genes.")
+ERROR_SEARCH = "Search with letters, numbers, dots or dashes only, up to 40 characters."
+
+SEARCH_RE = re.compile(r"^[A-Za-z0-9.\-]{1,40}$")
+MAX_SEARCH_RESULTS = 25
+TOP_REACTIONS = 12
+P_CUTOFF = 0.05
 
 app = Flask(__name__)
-app.json.sort_keys = False  # keep genotypes in the pipeline's order (wild type first)
-survival = pd.read_csv(RESULTS / "survival_curves_illustrative.csv", index_col=0)
-growth = pd.read_csv(RESULTS / "growth_comparison.csv", index_col="genotype")
+app.json.sort_keys = False
+app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024  # reject request bodies over 1 MB with 413
+
+# Sent on every response. The CSP allows only this site's own scripts and styles,
+# which is why the page has no inline <script>, <style> or style="" attributes.
+SECURITY_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+        "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+}
 
 
-def median_lifespan(genotype):
-    """Age at which half the worms are gone, interpolated between curve points."""
-    t = survival["t"].to_numpy()
-    s = survival[genotype].to_numpy()
-    below = np.nonzero(s <= 0.5)[0]
-    if below.size == 0:
-        return None
-    i = below[0]
-    if i == 0:
-        return float(t[0])
-    # Linear interpolation between the last point above 0.5 and the first at/below it
-    t0, t1, s0, s1 = t[i - 1], t[i], s[i - 1], s[i]
-    return float(t0 + (s0 - 0.5) * (t1 - t0) / (s0 - s1))
+@app.after_request
+def add_security_headers(response):
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    return response
 
 
-def mean_lifespan(genotype):
-    """Area under the survival curve: the expected lifespan in model time."""
-    t = survival["t"].to_numpy()
-    s = survival[genotype].to_numpy()
-    return float(np.sum((s[1:] + s[:-1]) * np.diff(t)) / 2.0)
+ERROR_PAGES = {
+    400: "Bad request.",
+    404: "Page not found.",
+    405: "Method not allowed.",
+    413: "Request too large. The limit is 1 MB.",
+    500: "Something went wrong on the server.",
+}
 
 
-DIFF_MIN_SURVIVAL = 0.01  # stop the difference line when <1% of wild-type worms are alive
+def plain_error(code):
+    return ERROR_PAGES[code], code, {"Content-Type": "text/plain; charset=utf-8"}
 
 
-def curve_payload():
-    """Everything the time-lapse chart needs, built from the pipeline CSVs."""
-    t = survival["t"].to_numpy()
-    wt = survival[WILD_TYPE].to_numpy()
-    genotypes = [c for c in survival.columns if c != "t"]
-    wt_median, wt_mean = median_lifespan(WILD_TYPE), mean_lifespan(WILD_TYPE)
+for _code in ERROR_PAGES:
+    app.register_error_handler(_code, lambda e, c=_code: plain_error(c))
 
-    data = {
-        "t": [round(float(x), 6) for x in t],
-        "reference": WILD_TYPE,
-        "diff_min_survival": DIFF_MIN_SURVIVAL,
-        "genotypes": {},
+
+# ------------------------------------------------------------------ data --
+def _fn(genotype):
+    return genotype.replace("; ", "_").replace(" ", "_")
+
+
+summary = pd.read_csv(RESULTS / SETTING / "summary.csv", index_col="genotype")
+fits = {g: pd.read_csv(RESULTS / SETTING / f"fit_{_fn(g)}.csv", index_col=0) for g in MUTANTS}
+genes = {g: pd.read_csv(RESULTS / f"genes_{_fn(g)}.csv", index_col="gene") for g in MUTANTS}
+gene_names = pd.read_csv(RESULTS / "gene_names.csv", index_col="gene")["name"]
+lifespan = pd.read_csv(DATA / "published_lifespan.csv", index_col="genotype")
+N_SHUFFLES = len(pd.read_csv(RESULTS / SETTING / "shuffles_daf-2.csv"))
+MEASURED = sorted(genes[MUTANTS[0]].index, key=lambda g: str(gene_names.get(g, g)).lower())
+
+
+def fmt_range(lo, hi):
+    return f"{lo:.3g} to {hi:.3g}"
+
+
+def changed_reactions(genotype):
+    """Reactions whose mutant range does not overlap the normal range (verified)."""
+    t = fits[genotype]
+    t = t[t["shift"] != "overlap"].copy()
+    if t.empty:
+        return []
+    mid_w = (t.wt_min + t.wt_max) / 2
+    mid_m = (t.mut_min + t.mut_max) / 2
+    t["size"] = (mid_m - mid_w).abs() / mid_w.abs().clip(lower=1e-9)
+    t = t.sort_values("size", ascending=False).head(TOP_REACTIONS)
+    return [{
+        "id": rid,
+        "name": r["name"] if isinstance(r["name"], str) else rid,
+        "direction": r["shift"],
+        "normal": fmt_range(r.wt_min, r.wt_max),
+        "mutant": fmt_range(r.mut_min, r.mut_max),
+    } for rid, r in t.iterrows()]
+
+
+def published(genotype):
+    row = lifespan.loc[genotype]
+    pct = row.mean_lifespan_change_pct
+    return {
+        "pct": None if pd.isna(pct) else float(pct),
+        "times": None if pd.isna(pct) else 1 + float(pct) / 100,
+        "source": row.source,
+        "quote": row.quote,
     }
-    for g in genotypes:
-        s = survival[g].to_numpy()
-        # % change in survival vs wild type at each time point. Once fewer than
-        # 1% of wild-type worms are alive, the ratio is a percentage of almost
-        # nothing and swings wildly, so those points are sent as null.
-        with np.errstate(divide="ignore", invalid="ignore"):
-            diff = np.where(wt >= DIFF_MIN_SURVIVAL, (s / wt - 1.0) * 100.0, np.nan)
-        median, mean = median_lifespan(g), mean_lifespan(g)
-        data["genotypes"][g] = {
-            "name": DISPLAY_NAMES.get(g, g),
-            "color_var": COLORS.get(g, "--primary-color"),
-            "survival": [float(x) for x in s],
-            "diff_pct": [None if np.isnan(x) else float(x) for x in diff],
-            "median": median,
-            "mean": mean,
-            "median_pct": (median / wt_median - 1.0) * 100.0,
-            "mean_pct": (mean / wt_mean - 1.0) * 100.0,
-            "growth_pct": (float(growth.loc[g, "fold_change_vs_wt"]) - 1.0) * 100.0,
-        }
-    return data
 
 
-CURVES = curve_payload()
+def model_result(genotype):
+    if genotype == WILD_TYPE:
+        return None
+    s = summary.loc[genotype]
+    p = float(s.p_miss_lower_than_random)
+    return {
+        "miss": float(s.best_total_miss),
+        "random_miss": float(s.shuffle_median_miss),
+        "p": p,
+        "beats_random": p < P_CUTOFF,
+        "n_up": int(s.n_shift_up),
+        "n_down": int(s.n_shift_down),
+        "reactions": changed_reactions(genotype),
+    }
+
+
+def search_genes(query):
+    """Measured genes whose name or WormBase ID contains the query (case-insensitive)."""
+    q = query.lower()
+    hits = [g for g in MEASURED if q in str(gene_names.get(g, "")).lower() or q in g.lower()]
+    out = []
+    for g in hits[:MAX_SEARCH_RESULTS]:
+        per = []
+        for m in MUTANTS:
+            r = genes[m].loc[g]
+            per.append({"genotype": DISPLAY_NAMES[m], "fold": float(2 ** r.log2fc),
+                        "q": float(r.q), "clear": bool(r.clear_change)})
+        out.append({"id": g, "name": str(gene_names.get(g, g)), "changes": per})
+    return out, len(hits)
 
 
 def resolve_genotype(picked):
@@ -130,37 +199,53 @@ def resolve_genotype(picked):
     return genotype, None
 
 
+# ---------------------------------------------------------------- routes --
 @app.route("/", methods=["GET", "POST"])
 def index():
+    """Read-only page. The form uses GET because nothing on the server changes
+    (this also removes the need for a CSRF token). POST is still accepted so the
+    1 MB request-body limit keeps applying."""
+    args = request.form if request.method == "POST" else request.args
     result = error = None
-    picked = set()
-    if request.method == "POST":
-        picked = set(request.form.getlist("genes"))
+    picked = set(args.getlist("genes"))
+    if "genes" in args or "show" in args:
         genotype, error = resolve_genotype(picked)
         if genotype:
-            median = median_lifespan(genotype)
-            wt_median = median_lifespan(WILD_TYPE)
-            growth_ratio = float(growth.loc[genotype, "fold_change_vs_wt"])
-            summary = CURVES["genotypes"][genotype]
             result = {
                 "genotype": genotype,
                 "name": DISPLAY_NAMES[genotype],
                 "color_var": COLORS[genotype],
-                "mean": summary["mean"],
-                "median_pct": summary["median_pct"],
-                "mean_pct": summary["mean_pct"],
-                "growth_pct": summary["growth_pct"],
                 "is_wild_type": genotype == WILD_TYPE,
-                "median": median,
-                "median_diff": median - wt_median,
-                "growth": growth_ratio,
-                "gene_count": len(picked),
-                "matches_wild_type": genotype != WILD_TYPE and abs(growth_ratio - 1.0) < 1e-6,
+                "model": model_result(genotype),
+                "lifespan": published(genotype),
             }
-    return render_template("index.html", options=OPTIONS, picked=picked, result=result, error=error)
+
+    query = args.get("q", "").strip()
+    search = search_error = None
+    if "q" in args:
+        if not SEARCH_RE.match(query):
+            search_error = ERROR_SEARCH
+        else:
+            hits, total = search_genes(query)
+            search = {"query": query, "hits": hits, "total": total}
+
+    return render_template("index.html", options=OPTIONS, picked=picked, result=result, error=error,
+                           search=search, search_error=search_error, query=query,
+                           n_shuffles=N_SHUFFLES, p_cutoff=P_CUTOFF, n_measured=len(MEASURED))
 
 
-@app.route("/api/curves")
-def api_curves():
-    """Survival curves and summary numbers for every genotype, as JSON."""
-    return jsonify(CURVES)
+@app.route("/api/lifespan")
+def api_lifespan():
+    """Published mean lifespans (Chen et al. 2013), relative to wild type."""
+    order = [WILD_TYPE] + MUTANTS
+    return jsonify({"genotypes": [{"genotype": g, "name": DISPLAY_NAMES[g], "color_var": COLORS[g],
+                                   **published(g)} for g in order]})
+
+
+@app.route("/api/genes")
+def api_genes():
+    q = request.args.get("q", "").strip()
+    if not SEARCH_RE.match(q):
+        return jsonify({"error": ERROR_SEARCH}), 400
+    hits, total = search_genes(q)
+    return jsonify({"query": q, "total": total, "hits": hits})
