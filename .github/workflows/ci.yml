@@ -1,0 +1,89 @@
+# Continuous integration (Sprint 4, US-10).
+# Runs on every push and every pull request: web tests, model tests,
+# a Semgrep security scan, and a Docker build + smoke test.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# Read-only token: CI never needs to write to the repository.
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the older, still-running build.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web-tests:
+    name: Web app tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: web/requirements.txt
+      - name: Install dependencies
+        run: pip install -r web/requirements.txt pytest
+      - name: Run tests
+        run: python -m pytest web/tests -v
+
+  model-tests:
+    name: Model tests (rebuild)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+      - name: Install dependencies
+        run: pip install cobra pandas numpy scipy statsmodels pytest
+      - name: Run tests
+        run: python -m pytest rebuild/tests -v
+
+  semgrep:
+    name: Semgrep (SAST)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan
+        # --error fails the job on any finding. Metrics off: no project data is sent to Semgrep.
+        run: >
+          semgrep scan --metrics=off --error
+          --config p/python --config p/flask --config p/secrets --config p/default
+          --exclude web/static/vendor --exclude new_files
+          web rebuild core
+
+  docker:
+    name: Docker build + smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: web-tests
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t celegans-web .
+      - name: Run container and check it answers
+        run: |
+          docker run -d --name app -p 8000:8000 celegans-web
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:8000/ > /dev/null && break
+            sleep 1
+          done
+          curl -fsS "http://localhost:8000/?genes=daf-2&show=1" | grep -q "Reactions with a verified change"
+          curl -fsS http://localhost:8000/api/lifespan | grep -q '"daf-2"'
+          test "$(docker exec app id -u)" != "0"   # must not run as root
+      - name: Show logs on failure
+        if: failure()
+        run: docker logs app

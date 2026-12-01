@@ -1,0 +1,20 @@
+# Keep the build context small and free of local/secret files.
+.git
+**/.venv
+**/__pycache__
+**/*.pyc
+.env
+*.env
+core
+new_files
+my implimentation
+master_data_set
+fluxworm_iCEL_models
+computer showcase poster
+activities
+rebuild_notes
+rebuild/wormstate
+rebuild/tests
+rebuild/results/**/_pass1_cache.*
+rebuild/run_log.txt
+web/tests
