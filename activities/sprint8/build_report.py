@@ -19,7 +19,7 @@ SHOTS = HERE / "screenshots"
 OUT = HERE / "Sprint8_Report.docx"
 REPO = "https://github.com/mxl6w94/C.elegans-longevity-simulation"
 CI_RUN_1 = f"{REPO}/actions/runs/46579071531"
-CI_RUN_2 = f"{REPO}/actions/runs/46579352484"
+CI_RUN_2 = f"{REPO}/actions/runs/46580719943"
 
 doc = Document()
 sec = doc.sections[0]
@@ -319,7 +319,7 @@ p("Before: 0 failures, 6 warnings (4 Low), 62 passed. After: 0 failures, 0 Low, 
 doc.add_heading("5. Continuous integration (GitHub Actions)", 1)
 code((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
 p(f"First run (all green, 4 deprecation warnings): {CI_RUN_1}")
-p(f"After the fix (all green, no warnings): {CI_RUN_2}")
+p(f"After the fix, on the sprint-8 branch (all green, no warnings): {CI_RUN_2}")
 image(SHOTS / "ci_run_success.png", 6.2, "Successful CI run on sprint-8: web tests, model tests, Semgrep, Docker build + smoke test.")
 
 # --------------------------------------------------------- 6. Docker --
@@ -363,7 +363,8 @@ p("Sprint 8 commits on the sprint-8 branch:", size=10)
 code(_git("log", "--format=%h %ad %an  %s", "--date=format-local:%Y-%m-%d %H:%M", "main..sprint-8"), 8)
 p("All Sprint 8 code was committed from Michael's machine with an AI assistant (Claude Code), so every "
   "sprint-8 commit carries Michael's name and a Claude co-author line. Story ownership, review and testing "
-  "followed the roles in the table above. GitHub shows these commits as Dec 1 because it uses UTC; in local "
+  "followed the roles in the table above. The branch was first named sprint-4, so commit messages before the "
+  "rename say 'Sprint 4'; they are this sprint. GitHub shows these commits as Dec 1 because it uses UTC; in local "
   "time (EST) all story work was committed by 23:59 on Nov 30, and only the report itself was committed at "
   "00:05 on Dec 1.", size=10)
 image(SHOTS / "commits_sprint8.png", 6.2, "Commit history on the sprint-8 branch (GitHub).")
