@@ -122,8 +122,13 @@ N_SHUFFLES = len(pd.read_csv(RESULTS / SETTING / "shuffles_daf-2.csv"))
 MEASURED = sorted(genes[MUTANTS[0]].index, key=lambda g: str(gene_names.get(g, g)).lower())
 
 
+def _fmt(x):
+    # Solver round-off (|x| < 1e-6) is shown as 0, not as e.g. 3.62e-25.
+    return "0" if abs(x) < 1e-6 else f"{x:.3g}"
+
+
 def fmt_range(lo, hi):
-    return f"{lo:.3g} to {hi:.3g}"
+    return f"{_fmt(lo)} to {_fmt(hi)}"
 
 
 def changed_reactions(genotype):
@@ -134,7 +139,9 @@ def changed_reactions(genotype):
         return []
     mid_w = (t.wt_min + t.wt_max) / 2
     mid_m = (t.mut_min + t.mut_max) / 2
-    t["size"] = (mid_m - mid_w).abs() / mid_w.abs().clip(lower=1e-9)
+    # Rank by the absolute size of the change in flow. (Ranking by relative change
+    # put reactions whose normal flow is ~0 at the top, which is misleading.)
+    t["size"] = (mid_m - mid_w).abs()
     t = t.sort_values("size", ascending=False).head(TOP_REACTIONS)
     return [{
         "id": rid,
