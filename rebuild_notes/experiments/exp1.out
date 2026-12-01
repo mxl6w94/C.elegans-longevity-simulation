@@ -1,0 +1,39 @@
+rxns 2230 genes 1314 mets 1533
+compartments {'e': 'extracellular space', 'm': 'mitochondria', 'c': 'cytosol'}
+BIOMASS: Drain of Biomass | n mets 6
+Body Biomass + 16.0 ATP + 16.0 H2O --> 16.0 ADP + 16.0 H+ + 16.0 Phosphate
+boundary rxns 423
+(0.0, 1000.0)        1461
+(-1000.0, 1000.0)     764
+(0.0, 0.0)              3
+(-0.1, 1000.0)          1
+(1.0, 1000.0)           1
+Name: count, dtype: int64
+WT obj 0.07174152096627003
+--- boundary reactions at a finite non-default bound in WT solution
+  EXC0050      Bacterial uptake                         flux=-0.1 bounds=(-0.1, 1000.0)
+--- all reactions (non-boundary) at bound with nonzero flux:
+  RCC0005      maintenance atp                                    flux=1 bounds=(1.0, 1000.0)
+  total 1
+other candidate objectives: [('BIO0104', 'Assembly of biomass (without DNA or collagen)'), ('BIO0105', 'Assembly of biomass (without storage or collagen)'), ('BIO0106', 'Assembly of biomass (without DNA, storage, or collagen)'), ('BIO0107', 'Assembly of biomass (all components included)'), ('BIO0100', 'Assembly of biomass (without DNA)'), ('BIO0101', 'Assembly of biomass (without DNA or storage)'), ('BIO0102', 'Assembly of biomass (without collagen)'), ('BIO0103', 'Assembly of biomass (without storage)'), ('BIO0005', 'Fatty acid conversions (Rtotal3)'), ('BIO0004', 'DNA synthesis'), ('BIO0007', 'Fatty acid conversions (Rtotal7)'), ('BIO0006', 'Fatty acid conversions (Rtotal)'), ('BIO0001', 'Protein synthesis (mitochondrial)'), ('BIO0003', 'RNA synthesis'), ('BIO0002', 'Protein synthesis (cytoplasmic)'), ('BIO0009', 'Glycan pooling'), ('BIO0008', 'Phospholipids assembly'), ('BIO0012', 'Fatty acid composition (TAG)'), ('BIO0013', 'Fatty acid composition (TAG)'), ('BIO0010', 'Drain of Biomass')]
+WT FVA@100%: reactions with range>1e-9: 311  range>=1 : 182  range>=999: 166
+ref capacity quantiles: {0.1: 1e-06, 0.25: 0.002796, 0.5: 0.048535, 0.75: 0.776473, 0.9: 2.579899, 0.99: 1000.0}  n>=999: 163  n==eps: 294
+lipid-tagged reactions: 45
+stored WT lipid sum 0.13267536677521513  pFBA WT lipid sum 0.1237654512375884  fresh FBA WT lipid sum 0.13267536677551864
+WT FBA vs pFBA: rxns differing >1e-9: 111  stored-WT vs fresh-WT: 0
+daf-2 binding reactions: [('RC00893', 'L-Cysteine:oxygen oxidoreductase', np.float64(0.602)), ('RC02665', '3-Hydroxyanthranilate:oxygen 3,4-oxidore', np.float64(0.304))]
+genotype                    rsks-1  ...  daf-16; daf-2 rsks-1
+scored                 1094.000000  ...           1094.000000
+down                      0.000000  ...             11.000000
+up                       50.000000  ...            121.000000
+growth_ratio              1.000000  ...              1.000000
+WTflux_violates          12.000000  ...             12.000000
+WTpfba_violates          12.000000  ...             12.000000
+binding_in_mut            0.000000  ...              0.000000
+changed_FBA             141.000000  ...            144.000000
+changed_pFBA             55.000000  ...             55.000000
+lipid_ratio_FBA           0.932844  ...              0.932844
+lipid_ratio_pFBA          1.000000  ...              1.000000
+total_flux_ratio_pFBA     1.000000  ...              1.000000
+
+[12 rows x 4 columns]

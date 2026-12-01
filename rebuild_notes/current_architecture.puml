@@ -1,0 +1,421 @@
+' PlantUML diagrams of the CURRENT (pre-rebuild) C. elegans longevity project.
+' Generated 2026-11-24 from core/, web/ and core/viewer/.
+' Each @startuml ... @enduml block is its own diagram.
+
+' ======================================================================
+' 1. Components: how the parts of the repo fit together
+' ======================================================================
+@startuml components
+title C. elegans longevity - components
+skinparam componentStyle rectangle
+
+folder "Input data (master_data_set/)" {
+  artifact "iCEL1314 model\n(SBML .xml)" as model_xml
+  artifact "GSE52340\nseries matrix" as series
+  artifact "config.yaml" as cfg
+}
+
+package "core/" {
+  [launcher.py] as launcher
+  [scripts/run_pipeline.py] as runscript
+  package "fluxworm" {
+    [pipeline.py] as pipeline
+    [config] as config
+    [io] as io
+    [genotype] as genotype
+    [expression] as expression
+    [constraints] as constraints
+    [fba] as fba
+    [analysis] as analysis
+    [aging] as aging
+    [viz] as viz
+  }
+}
+
+folder "core/results/" as results {
+  artifact "CSV tables" as csvs
+  artifact "PNG plots" as pngs
+}
+
+package "Front ends" {
+  [viewer/prediction_viewer.py\n(Tkinter; built as\nFluxwormPredictionViewer.exe)] as viewer
+  [web/app.py\n(Flask)] as web
+}
+
+actor User
+
+User --> launcher : runs
+launcher --> runscript : venv + subprocess
+runscript --> pipeline : main(config_path)
+pipeline --> config
+cfg ..> config
+pipeline --> io
+model_xml ..> io
+series ..> io
+pipeline --> genotype
+pipeline --> expression
+pipeline --> constraints
+pipeline --> fba
+pipeline --> analysis
+pipeline --> aging
+pipeline --> viz
+pipeline --> csvs : writes
+viz --> pngs : writes
+
+viewer ..> csvs : reads survival +\ngrowth CSVs
+web ..> csvs : reads survival +\ngrowth CSVs
+User --> viewer
+User --> web : browser
+@enduml
+
+' ======================================================================
+' 2. Classes / modules: data types and public functions
+' ======================================================================
+@startuml classes
+title fluxworm package - modules and data types
+left to right direction
+hide empty members
+skinparam classAttributeIconSize 0
+
+package config {
+  class PipelineConfig <<dataclass, frozen>> {
+    data_dir : Path
+    model_xml : Path
+    series_matrix : Path
+    results_dir : Path
+    reference_genotype : str
+    mutant_genotypes : list[str]
+    expected_counts : dict[str, int]
+    log2fc_threshold : float
+    qvalue_threshold : float
+    min_scale : float
+    max_scale : float
+    biomass_reaction : str
+    solver : str | None
+    stress_subsystem_keywords : list[str]
+    biomass_weight : float
+    stress_weight : float
+    gompertz_B : float
+    wt_gompertz_C : float
+    --
+    all_genotypes() : list[str]
+  }
+  class config_module <<module>> {
+    load_config(path) : PipelineConfig
+  }
+}
+
+package io {
+  class model_loader <<module>> {
+    load_model(model_xml, biomass_reaction) : cobra.Model
+    wild_type_sanity_check(model) : float
+  }
+  class microarray_parser <<module>> {
+    parse_sample_headers(path) : DataFrame
+    parse_expression_matrix(path) : DataFrame
+  }
+  class probe_annotation <<module>> {
+    build_wbgene_to_seqname(model) : dict
+    aggregate_probes_to_genes(expr, map) : DataFrame
+  }
+}
+
+package genotype {
+  class sample_mapping <<module>> {
+    build_genotype_map(headers, config) : Series
+    samples_for_genotype(map, genotype) : list[str]
+  }
+}
+
+package expression {
+  class differential_expression <<module>> {
+    differential_expression(...) : DataFrame
+    differential_expression_all_genotypes(...) : dict[str, DataFrame]
+  }
+}
+
+package constraints {
+  class gpr_scoring <<module>> {
+    evaluate_gpr_score(gpr_body, gene_scores) : float | None
+    score_all_reactions(model, gene_scores) : dict
+  }
+  class reference_flux <<module>> {
+    compute_wt_reference_capacities(model, fraction_of_optimum) : DataFrame
+  }
+  class flux_constraint_builder <<module>> {
+    gene_scores_from_de(de, min_scale, max_scale) : dict
+    build_reaction_bounds(model, gene_scores, reference_capacities) : DataFrame
+    apply_bounds(model, bounds_table) : None
+  }
+}
+
+package fba {
+  class FBAResult <<dataclass>> {
+    genotype : str
+    status : str
+    objective_value : float | None
+    fluxes : Series | None
+  }
+  class genotype_fba <<module>> {
+    run_single(model, genotype, bounds) : FBAResult
+  }
+  class runner <<module>> {
+    run_all_genotypes(model, ref, bounds_by_genotype) : dict[str, FBAResult]
+  }
+}
+
+package analysis {
+  class flux_comparison <<module>> {
+    growth_comparison_table(results, ref) : DataFrame
+    flux_table(results) : DataFrame
+    flux_fold_change_vs_wt(flux_df, ref) : DataFrame
+  }
+  class subsystem_summary <<module>> {
+    tag_reactions_by_keyword(model, groups) : Series
+    functional_group_reroute_summary(fc, tags) : DataFrame
+  }
+}
+
+package aging {
+  class AgingProxyResult <<dataclass>> {
+    genotype : str
+    composite_score_z : float
+    gompertz_c : float
+  }
+  class survival_model <<module>> {
+    composite_score(...) : float
+    gompertz_rate_constant(z, wt_c) : float
+    gompertz_survival(t, b, c) : ndarray
+    build_aging_proxies(...) : dict[str, AgingProxyResult]
+    survival_curves_table(proxies, b) : DataFrame
+  }
+}
+
+package viz {
+  class plots <<module>> {
+    plot_growth_comparison(table, out)
+    plot_functional_group_heatmap(summary, out)
+    plot_survival_curves(table, out)
+  }
+}
+
+class pipeline <<module>> {
+  run_pipeline(config : PipelineConfig)
+  main(config_path)
+}
+
+config_module ..> PipelineConfig : creates
+sample_mapping ..> PipelineConfig
+flux_constraint_builder ..> gpr_scoring
+genotype_fba ..> flux_constraint_builder : apply_bounds
+genotype_fba ..> FBAResult : creates
+runner ..> genotype_fba
+flux_comparison ..> FBAResult
+survival_model ..> AgingProxyResult : creates
+
+pipeline ..> config_module
+pipeline ..> model_loader
+pipeline ..> microarray_parser
+pipeline ..> probe_annotation
+pipeline ..> sample_mapping
+pipeline ..> differential_expression
+pipeline ..> reference_flux
+pipeline ..> flux_constraint_builder
+pipeline ..> runner
+pipeline ..> flux_comparison
+pipeline ..> subsystem_summary
+pipeline ..> survival_model
+pipeline ..> plots
+@enduml
+
+' ======================================================================
+' 3. Activity: the steps of run_pipeline() and the files each step writes
+' ======================================================================
+@startuml pipeline_flow
+title run_pipeline() - data flow
+start
+:load_model(iCEL1314)\nwild_type_sanity_check();
+:parse_sample_headers(series matrix)\nbuild_genotype_map();
+note right: genotype_map.csv
+:parse_expression_matrix()\nbuild_wbgene_to_seqname()\naggregate_probes_to_genes();
+:differential_expression_all_genotypes()\n(each mutant vs wild type, t-test + FDR);
+note right: de_<genotype>_vs_wt.csv
+:compute_wt_reference_capacities()\n(FVA, fraction_of_optimum = 0.9);
+note right: wt_reference_capacities.csv
+repeat :for each mutant genotype;
+  :gene_scores_from_de();
+  :build_reaction_bounds()\n(GPR scoring x WT capacity);
+  note right: constraints_<genotype>.csv
+repeat while (more genotypes?)
+:run_all_genotypes()\n(FBA, maximise biomass);
+:growth_comparison_table();
+note right: growth_comparison.csv
+:flux_table() / flux_fold_change_vs_wt();
+note right: flux_table.csv
+:tag_reactions_by_keyword()\nfunctional_group_reroute_summary();
+note right: functional_group_reroute_summary.csv
+:build_aging_proxies()\n(growth + lipid flux -> z-score -> Gompertz C);
+:survival_curves_table();
+note right: survival_curves_illustrative.csv
+:plot_growth_comparison()\nplot_functional_group_heatmap()\nplot_survival_curves();
+note right: three PNGs
+stop
+@enduml
+
+' ======================================================================
+' 4. Sequence: a user picks genes on the Flask site
+' ======================================================================
+@startuml web_sequence
+title web/app.py - choosing a genotype
+actor User
+participant Browser
+participant "Flask app" as App
+database "core/results/\n(survival + growth CSVs)" as CSV
+
+== app start ==
+App -> CSV : read once
+App -> App : curve_payload() -> CURVES
+
+== user picks genes ==
+User -> Browser : tick genes, submit
+Browser -> App : POST /
+App -> App : resolve_genotype(picked)
+alt nothing / WT mixed / unknown combo
+  App --> Browser : index.html with error
+else valid genotype
+  App -> App : median_lifespan()\nlook up growth + CURVES summary
+  App --> Browser : index.html with result (+ security headers)
+  Browser -> App : GET /api/curves (timelapse.js)
+  App --> Browser : JSON CURVES
+  Browser --> User : survival timelapse + numbers
+end
+@enduml
+
+' ======================================================================
+' 5. Use cases: one diagram per part of the project
+'    (5a pipeline, 5b desktop viewer, 5c web site)
+' ======================================================================
+@startuml use_cases_pipeline
+title Use cases 1/3 - running the pipeline (core/launcher.py)
+left to right direction
+skinparam packageStyle rectangle
+actor Researcher
+rectangle "core/ pipeline" {
+  usecase "Run full pipeline" as UC_Run
+  usecase "Run test suite\n(~--tests / ~--tests-only)" as UC_Tests
+  usecase "Use a custom config\n(-- config.yaml)" as UC_Config
+  usecase "Set up venv +\ninstall dependencies" as UC_Setup
+  usecase "Check input data files\n(iCEL1314, GSE52340)" as UC_Check
+  usecase "Write results\n(CSVs + PNG plots)" as UC_Write
+}
+Researcher -- UC_Run
+Researcher -- UC_Tests
+UC_Run ..> UC_Setup : <<include>>
+UC_Run ..> UC_Check : <<include>>
+UC_Run ..> UC_Write : <<include>>
+UC_Tests ..> UC_Setup : <<include>>
+UC_Run <.. UC_Config : <<extend>>
+note right of UC_Write
+  The viewer and web site only
+  read what is written here
+  (core/results/).
+end note
+@enduml
+
+@startuml use_cases_viewer
+title Use cases 2/3 - desktop viewer (FluxwormPredictionViewer.exe)
+left to right direction
+skinparam packageStyle rectangle
+actor "Viewer user" as ViewerUser
+rectangle "Desktop viewer" {
+  usecase "See lifespan summary table" as UC_Table
+  usecase "View survival curves" as UC_VSurv
+  usecase "View difference vs WT" as UC_VDiff
+  usecase "View growth flux" as UC_VGrowth
+  usecase "Read explanation tab" as UC_Explain
+  usecase "Sort table by column" as UC_Sort
+  usecase "Zoom / pan / save plot" as UC_Toolbar
+}
+ViewerUser -- UC_Table
+ViewerUser -- UC_VSurv
+ViewerUser -- UC_VDiff
+ViewerUser -- UC_VGrowth
+ViewerUser -- UC_Explain
+UC_Table <.. UC_Sort : <<extend>>
+UC_VSurv <.. UC_Toolbar : <<extend>>
+UC_VDiff <.. UC_Toolbar : <<extend>>
+UC_VGrowth <.. UC_Toolbar : <<extend>>
+@enduml
+
+@startuml use_cases_web
+title Use cases 3/3 - web site (web/app.py)
+left to right direction
+skinparam packageStyle rectangle
+actor "Web visitor" as Visitor
+rectangle "Web site" {
+  usecase "Pick genes to knock out\n(daf-2, rsks-1, ...)" as UC_Pick
+  usecase "Watch survival timelapse\n(play / scrub)" as UC_Timelapse
+  usecase "Get lifespan prediction\n(median, mean, growth vs WT)" as UC_Predict
+  usecase "See error for invalid\ngene combination" as UC_Error
+  usecase "Switch survival /\ndifference view" as UC_Switch
+  usecase "Show all worm types" as UC_All
+}
+Visitor -- UC_Pick
+Visitor -- UC_Timelapse
+UC_Pick ..> UC_Predict : <<include>>
+UC_Pick <.. UC_Error : <<extend>>
+UC_Timelapse <.. UC_Switch : <<extend>>
+UC_Timelapse <.. UC_All : <<extend>>
+@enduml
+
+' ======================================================================
+' 6. Use cases: user-facing features only (no internal steps)
+' ======================================================================
+@startuml use_cases_features
+title C. elegans longevity - features
+left to right direction
+skinparam packageStyle rectangle
+
+actor Researcher
+rectangle "Pipeline" {
+  usecase "Generate lifespan predictions\nfrom expression data" as F_Run
+  usecase "Run with a custom config" as F_Config
+  usecase "Run the test suite" as F_Tests
+}
+
+actor "Viewer user" as ViewerUser
+rectangle "Desktop viewer" {
+  usecase "Compare lifespans in a\nsortable summary table" as F_Table
+  usecase "View survival curves" as F_Surv
+  usecase "View difference from wild type" as F_Diff
+  usecase "View growth flux" as F_Growth
+  usecase "Zoom / pan / save plots" as F_Zoom
+  usecase "Read how the model works" as F_Explain
+}
+
+actor "Web visitor" as Visitor
+rectangle "Web site" {
+  usecase "Choose gene knockouts\n(daf-2, rsks-1, ...)" as F_Pick
+  usecase "Get predicted lifespan\n(median, mean, growth vs WT)" as F_Predict
+  usecase "Watch survival timelapse\n(play / scrub)" as F_Timelapse
+  usecase "Switch survival /\ndifference view" as F_Switch
+  usecase "Compare all worm types" as F_All
+}
+
+Researcher -- F_Run
+Researcher -- F_Config
+Researcher -- F_Tests
+
+ViewerUser -- F_Table
+ViewerUser -- F_Surv
+ViewerUser -- F_Diff
+ViewerUser -- F_Growth
+ViewerUser -- F_Zoom
+ViewerUser -- F_Explain
+
+Visitor -- F_Pick
+Visitor -- F_Predict
+Visitor -- F_Timelapse
+Visitor -- F_Switch
+Visitor -- F_All
+@enduml

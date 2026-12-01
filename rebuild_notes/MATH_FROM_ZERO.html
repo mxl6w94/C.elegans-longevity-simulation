@@ -1,0 +1,738 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Worm Math From Zero</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --text: #1f2328; --muted: #5b636d; --line: #d9d5cc;
+    --card: #ffffff; --accent: #0b6e6e; --warn-bg: #fff4e0; --warn-line: #d98a00;
+    --good-bg: #e7f5ee; --good-line: #1d8a55; --try-bg: #eaf1fb; --try-line: #2f6fc4;
+    --code-bg: #f1eee7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15181c; --text: #e6e8eb; --muted: #a0a8b3; --line: #353b44;
+      --card: #1c2026; --accent: #5cc8c8; --warn-bg: #3a2c10; --warn-line: #e0a030;
+      --good-bg: #12301f; --good-line: #45c183; --try-bg: #14263f; --try-line: #6aa5ee;
+      --code-bg: #232830;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font: 18px/1.65 Georgia, "Times New Roman", serif; margin: 0; }
+  main { max-width: 780px; margin: 0 auto; padding: 32px 16px 96px; }
+  h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 8px; }
+  h2 { font-size: 1.5rem; margin: 64px 0 8px; padding-top: 16px; border-top: 2px solid var(--line); }
+  h3 { font-size: 1.15rem; margin: 32px 0 4px; }
+  p, li { max-width: 68ch; }
+  .sub { color: var(--muted); margin-top: 0; }
+  .math, code { font-family: Consolas, "Courier New", monospace; font-size: 0.92em; }
+  .math { display: block; background: var(--code-bg); padding: 12px 16px; border-radius: 6px; margin: 12px 0; white-space: pre-wrap; overflow-x: auto; }
+  code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+  .box { border-left: 5px solid; padding: 10px 16px; margin: 20px 0; border-radius: 0 6px 6px 0; }
+  .box > :first-child { margin-top: 0; } .box > :last-child { margin-bottom: 0; }
+  .short { background: var(--good-bg); border-color: var(--good-line); }
+  .warn { background: var(--warn-bg); border-color: var(--warn-line); }
+  .try { background: var(--try-bg); border-color: var(--try-line); }
+  .label { font: bold 0.78rem/1 Arial, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; display: block; margin-bottom: 6px; }
+  .tablewrap { overflow-x: auto; margin: 16px 0; }
+  table { border-collapse: collapse; font: 0.92rem/1.4 Arial, sans-serif; min-width: 420px; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  th { background: var(--code-bg); }
+  nav { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 20px; margin: 24px 0; font: 0.95rem/1.7 Arial, sans-serif; }
+  nav a { color: var(--accent); }
+  svg { max-width: 100%; height: auto; display: block; margin: 16px 0; color: var(--text); }
+  svg text { font: 13px Arial, sans-serif; fill: currentColor; }
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin: 10px 0; }
+  summary { cursor: pointer; font-weight: bold; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Worm Math From Zero</h1>
+<p class="sub">Every piece of math in the <i>C. elegans</i> longevity project, one small step at a time. Written 12 November 2026. No math background needed beyond adding, multiplying and dividing.</p>
+
+<div class="box short"><span class="label">The whole project in five sentences</span>
+<p>A worm's body runs on thousands of chemical reactions. We have a map of those reactions, and we have measurements showing which genes are turned up or down in long-lived mutant worms. The project uses the gene measurements to guess how the reactions change in each mutant. The old version then tried to turn that into a lifespan, and that part did not work. The new version will guess the reaction changes more carefully, check them against things real worms do, and take lifespans from real experiments.</p>
+</div>
+
+<nav>
+<b>Parts</b><br>
+<a href="#p1">1. The worm as pipes and tanks</a><br>
+<a href="#p2">2. The balance rule</a><br>
+<a href="#p3">3. Limits</a><br>
+<a href="#p4">4. Picking a goal and finding the best answer</a><br>
+<a href="#p5">5. The problem of ties</a><br>
+<a href="#p6">6. Measuring genes: doublings and halvings</a><br>
+<a href="#p7">7. Is a difference real, or just luck?</a><br>
+<a href="#p8">8. From genes to reactions</a><br>
+<a href="#p9">9. What the old method did, and four ways it broke</a><br>
+<a href="#p10">10. Lifespan curves</a><br>
+<a href="#p11">11. The new method (a proposal)</a><br>
+<a href="#p12">12. Check yourself, professor questions, word list</a>
+</nav>
+
+<p><b>How to read this.</b> Each part builds on the one before. Green boxes give the idea in one breath. Blue boxes are small problems to try with a pencil; the answer is hidden under each one. Orange boxes are warnings about places people get fooled. Do not skip the blue boxes. If you can do those, you understand the math.</p>
+
+<!-- ============================================================ -->
+<h2 id="p1">Part 1. The worm as pipes and tanks</h2>
+
+<p>Picture the inside of a worm as a huge set of <b>tanks</b> joined by <b>pipes</b>.</p>
+<ul>
+<li>Each <b>tank</b> holds one kind of chemical. Sugar is one tank. Fat is another tank. Scientists call the chemicals <b>metabolites</b>.</li>
+<li>Each <b>pipe</b> moves stuff from one tank to another, changing it on the way. A pipe is a <b>reaction</b>. For example, one pipe turns sugar into a smaller chemical and releases energy.</li>
+<li>Each pipe has a little machine inside it that does the work. That machine is an <b>enzyme</b>. Enzymes are built by following instructions written in <b>genes</b>.</li>
+</ul>
+
+<p>The number we care about for each pipe is <b>how much flows through it per hour</b>. Scientists call this the <b>flux</b>. If a pipe has a flux of 8, then 8 units of stuff pass through it every hour. If the flux is 0, the pipe is shut.</p>
+
+<p>The real map of the worm's pipes is called <b>iCEL1314</b>. It has:</p>
+<div class="tablewrap"><table>
+<tr><th>Thing</th><th class="n">How many</th></tr>
+<tr><td>Pipes (reactions)</td><td class="n">2,230</td></tr>
+<tr><td>Tanks (metabolites)</td><td class="n">1,533</td></tr>
+<tr><td>Genes that build the pipe machines</td><td class="n">1,314</td></tr>
+</table></div>
+
+<p>That is too big to think about, so this whole document uses a <b>toy worm</b> with five pipes. Everything we learn on the toy works the same way on the real map. The computer just does it 2,230 times.</p>
+
+<h3>The toy worm</h3>
+<svg viewBox="0 0 560 230" role="img" aria-label="Toy worm network: food flows into tank A, which feeds tank B and tank C">
+  <g fill="none" stroke="currentColor" stroke-width="2">
+    <rect x="170" y="85" width="70" height="50" rx="8"/>
+    <rect x="350" y="25" width="70" height="50" rx="8"/>
+    <rect x="350" y="150" width="70" height="50" rx="8"/>
+    <line x1="60" y1="110" x2="162" y2="110"/><polygon points="162,104 172,110 162,116" fill="currentColor"/>
+    <line x1="240" y1="100" x2="342" y2="55"/><polygon points="338,50 350,52 342,61" fill="currentColor"/>
+    <line x1="240" y1="120" x2="342" y2="170"/><polygon points="342,164 350,174 338,175" fill="currentColor"/>
+    <line x1="420" y1="50" x2="500" y2="50"/><polygon points="500,44 510,50 500,56" fill="currentColor"/>
+    <line x1="420" y1="175" x2="500" y2="175"/><polygon points="500,169 510,175 500,181" fill="currentColor"/>
+  </g>
+  <text x="197" y="115">A</text><text x="380" y="55">B</text><text x="380" y="180">C</text>
+  <text x="10" y="114">food</text>
+  <text x="85" y="100">pipe 1</text>
+  <text x="262" y="66">pipe 2</text>
+  <text x="262" y="165">pipe 3</text>
+  <text x="435" y="40">pipe 4</text>
+  <text x="435" y="165">pipe 5</text>
+  <text x="515" y="54">body</text>
+  <text x="515" y="179">energy</text>
+</svg>
+<ul>
+<li><b>Pipe 1</b> brings food into tank A.</li>
+<li><b>Pipe 2</b> turns A into B (building material).</li>
+<li><b>Pipe 3</b> turns A into C (fuel).</li>
+<li><b>Pipe 4</b> uses B to build the body.</li>
+<li><b>Pipe 5</b> burns C for energy.</li>
+</ul>
+<p>We write the five fluxes as <code>v1, v2, v3, v4, v5</code>. The letter v just means "the flow in this pipe". So <code>v2 = 8</code> means "8 units per hour go through pipe 2".</p>
+
+<div class="box short"><span class="label">Part 1 in one breath</span>
+<p>The worm is tanks joined by pipes. A flux is how much flows through one pipe per hour. The whole project is about figuring out the fluxes.</p></div>
+
+<!-- ============================================================ -->
+<h2 id="p2">Part 2. The balance rule</h2>
+
+<p>Here is the first and most important rule. <b>No tank may fill up or run dry.</b> Whatever flows into a tank each hour must flow out of it that same hour.</p>
+
+<p>Why is that fair? A worm that is just living its life is not swelling up with sugar, and it is not running out of sugar either. Over an hour, the amounts stay about level. Scientists call this <b>steady state</b>.</p>
+
+<p>Write the rule for each tank in the toy worm:</p>
+<span class="math">Tank A:   in = v1          out = v2 + v3      so   v1 = v2 + v3
+Tank B:   in = v2          out = v4           so   v2 = v4
+Tank C:   in = v3          out = v5           so   v3 = v5</span>
+
+<p>Let's test a set of flows. Say <code>v1 = 10, v2 = 8, v3 = 2, v4 = 8, v5 = 2</code>.</p>
+<span class="math">Tank A:  10 = 8 + 2   yes
+Tank B:   8 = 8       yes
+Tank C:   2 = 2       yes</span>
+<p>All three tanks balance, so this set of flows is allowed. Now try <code>v1 = 10, v2 = 8, v3 = 5</code>. Tank A gets 10 in and 13 out. It would run dry. Not allowed.</p>
+
+<h3>The same rule written as a table</h3>
+<p>Scientists like to write the balance rule as a table of numbers. Make one row for each tank and one column for each pipe. In each square, write:</p>
+<ul>
+<li><b>+1</b> if the pipe pours <i>into</i> that tank,</li>
+<li><b>−1</b> if the pipe drains <i>out of</i> that tank,</li>
+<li><b>0</b> if the pipe does not touch that tank.</li>
+</ul>
+<div class="tablewrap"><table>
+<tr><th></th><th class="n">pipe 1</th><th class="n">pipe 2</th><th class="n">pipe 3</th><th class="n">pipe 4</th><th class="n">pipe 5</th></tr>
+<tr><th>Tank A</th><td class="n">+1</td><td class="n">−1</td><td class="n">−1</td><td class="n">0</td><td class="n">0</td></tr>
+<tr><th>Tank B</th><td class="n">0</td><td class="n">+1</td><td class="n">0</td><td class="n">−1</td><td class="n">0</td></tr>
+<tr><th>Tank C</th><td class="n">0</td><td class="n">0</td><td class="n">+1</td><td class="n">0</td><td class="n">−1</td></tr>
+</table></div>
+<p>This table has a name: the <b>stoichiometric matrix</b>, written <b>S</b>. "Matrix" only means "a table of numbers". "Stoichiometric" means "how much of each chemical a reaction uses or makes".</p>
+
+<p>To use the table, go along one row. Multiply each square by the flow in that pipe, then add them all up. The answer is how fast that tank's level is changing. For Tank A with our flows:</p>
+<span class="math">(+1 × 10) + (−1 × 8) + (−1 × 2) + (0 × 8) + (0 × 2)
+=   10    −    8     −    2     +    0    +    0
+=   0</span>
+<p>Zero means the level is not changing. That is the balance rule. When every row gives zero, scientists write it in three symbols:</p>
+<span class="math">S · v = 0</span>
+<p>Read it as: "use the table S with the flows v, and every tank comes out level." That is all it means. In the real worm map, a reaction may use 2 of one chemical or make 16 of another, so the squares can hold numbers like −2 or +16 instead of just −1 and +1. The idea is unchanged.</p>
+
+<div class="box try"><span class="label">Try it</span>
+<p>Are these flows allowed? <code>v1 = 6, v2 = 4, v3 = 2, v4 = 4, v5 = 3</code></p>
+<details><summary>Answer</summary><p>No. Tank A: 6 = 4 + 2, fine. Tank B: 4 = 4, fine. Tank C: 2 flows in but 3 flows out, so it would run dry. One broken tank is enough to rule the whole set out.</p></details>
+</div>
+
+<div class="box short"><span class="label">Part 2 in one breath</span>
+<p>Every tank must stay level: in equals out. The table S and the line <code>S · v = 0</code> are just a tidy way to write that rule for all tanks at once.</p></div>
+
+<!-- ============================================================ -->
+<h2 id="p3">Part 3. Limits</h2>
+
+<p>Pipes cannot carry endless flow. Each pipe has a <b>smallest allowed flow</b> and a <b>largest allowed flow</b>. Scientists call these the <b>lower bound</b> and the <b>upper bound</b>.</p>
+<span class="math">lower bound  ≤  flow  ≤  upper bound</span>
+<p>(The sign ≤ means "is less than or equal to".)</p>
+
+<p>Three kinds of limit matter in this project:</p>
+<ol>
+<li><b>One-way pipes.</b> Many reactions only go forward. Their lower bound is 0, meaning "no flowing backward".</li>
+<li><b>Food limit.</b> A worm can only eat so fast. In the toy worm we say <code>v1 ≤ 10</code>. In the real map the worm eats bacteria, and that pipe is limited to 0.1 units.</li>
+<li><b>Staying-alive cost.</b> Just being alive costs energy, even when resting. In the toy worm we say <code>v5 ≥ 2</code>: at least 2 units must be burned for energy. The real map has the same kind of rule, called maintenance.</li>
+</ol>
+
+<p>So the toy worm's full rule book is:</p>
+<span class="math">Balance:   v1 = v2 + v3      v2 = v4      v3 = v5
+Limits:    v1 ≤ 10    (food)
+           v5 ≥ 2     (staying alive)
+           every flow ≥ 0   (one-way pipes)</span>
+
+<div class="box warn"><span class="label">Watch out: placeholder limits</span>
+<p>For most pipes nobody has measured the true largest flow. The map-makers wrote in a stand-in number, <b>1000</b>, which means "we don't know, so treat it as no limit". Real flows in this map are tiny, around 0.001. So a limit of 1000 is a million times bigger than the flow it is supposed to limit. Remember this. It caused the old method's first failure (Part 9).</p></div>
+
+<div class="box short"><span class="label">Part 3 in one breath</span>
+<p>Each pipe has a smallest and largest allowed flow. The important real limits are how fast the worm can eat and how much energy it must burn to stay alive. Most other limits are a made-up 1000.</p></div>
+
+<!-- ============================================================ -->
+<h2 id="p4">Part 4. Picking a goal and finding the best answer</h2>
+
+<p>The rule book allows many different sets of flows. These all obey every rule:</p>
+<div class="tablewrap"><table>
+<tr><th>Option</th><th class="n">v1 food</th><th class="n">v2</th><th class="n">v3</th><th class="n">v4 body</th><th class="n">v5 energy</th></tr>
+<tr><td>Lazy</td><td class="n">2</td><td class="n">0</td><td class="n">2</td><td class="n">0</td><td class="n">2</td></tr>
+<tr><td>Energy-mad</td><td class="n">10</td><td class="n">0</td><td class="n">10</td><td class="n">0</td><td class="n">10</td></tr>
+<tr><td>Half and half</td><td class="n">10</td><td class="n">5</td><td class="n">5</td><td class="n">5</td><td class="n">5</td></tr>
+<tr><td>Builder</td><td class="n">10</td><td class="n">8</td><td class="n">2</td><td class="n">8</td><td class="n">2</td></tr>
+</table></div>
+<p>The rules alone cannot tell us which one the worm is doing. To pick one, we have to <b>guess what the worm is trying to do</b>. This guess is called the <b>objective</b>, which is just a fancy word for "goal".</p>
+
+<p>The usual guess is: <b>the worm builds as much body as it can</b>. In math: make <code>v4</code> as big as possible. This method has a name, <b>flux balance analysis</b>, or <b>FBA</b>:</p>
+<span class="math">FBA  =  find the flows that
+          1. keep every tank level        (balance)
+          2. stay inside every limit      (bounds)
+          3. make the goal as big as possible  (objective)</span>
+
+<h3>Solving the toy worm by hand</h3>
+<p>We want the biggest <code>v4</code>.</p>
+<ol>
+<li>Tank B says <code>v4 = v2</code>. So we want the biggest <code>v2</code>.</li>
+<li>Tank A says <code>v2 = v1 − v3</code>. To make that big, we want <code>v1</code> big and <code>v3</code> small.</li>
+<li>The biggest <code>v1</code> can be is 10 (food limit).</li>
+<li>Tank C says <code>v3 = v5</code>, and <code>v5</code> must be at least 2 (staying alive). So the smallest <code>v3</code> can be is 2.</li>
+<li>So <code>v2 = 10 − 2 = 8</code>, and <code>v4 = 8</code>.</li>
+</ol>
+<p>The answer is the "Builder" row: <code>v1 = 10, v2 = 8, v3 = 2, v4 = 8, v5 = 2</code>. The worm eats all it can, burns only what it must, and builds with the rest.</p>
+
+<h3>The same thing as a picture</h3>
+<p>Because of the balance rules, once we pick <code>v2</code> and <code>v3</code>, everything else is fixed. So we can draw every allowed option on a flat sheet, with <code>v2</code> going across and <code>v3</code> going up. The limits become straight fences:</p>
+<svg viewBox="0 0 420 330" role="img" aria-label="Triangle of allowed flows with best corner at v2 = 8, v3 = 2">
+  <g stroke="currentColor" stroke-width="1.5" fill="none">
+    <line x1="40" y1="290" x2="320" y2="290"/><line x1="40" y1="290" x2="40" y2="20"/>
+  </g>
+  <polygon points="40,240 240,240 40,40" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="2"/>
+  <circle cx="240" cy="240" r="6" fill="currentColor"/>
+  <text x="250" y="232">best corner: v2 = 8, v3 = 2</text>
+  <text x="150" y="130">food fence: v2 + v3 = 10</text>
+  <text x="80" y="258">staying-alive fence: v3 = 2</text>
+  <text x="290" y="310">v2 →</text><text x="6" y="30">v3</text>
+  <text x="34" y="308">0</text><text x="236" y="308">8</text><text x="284" y="308">10</text>
+  <text x="20" y="244">2</text><text x="14" y="44">10</text>
+  <text x="60" y="200">allowed</text><text x="60" y="216">options</text>
+</svg>
+<p>Every point inside the shaded triangle obeys all the rules. Our goal says "go as far right as you can" (biggest <code>v2</code>). The furthest-right point is a <b>corner</b>.</p>
+<p>That is a general fact. When all the rules are straight lines, the best answer is always at a corner of the allowed shape. A computer finds it by hopping from corner to corner, always moving toward a better one, until no neighbor is better. This kind of problem is called a <b>linear program</b>. "Linear" means "made of straight lines". The real worm has 2,230 directions instead of 2, so nobody can draw it, but the computer hops corners the same way and finishes in under a second.</p>
+
+<div class="box try"><span class="label">Try it</span>
+<p>The worm finds richer food, so the food limit rises from 10 to 14. The staying-alive cost stays at 2. What is the most body it can build?</p>
+<details><summary>Answer</summary><p>v1 = 14, v3 = v5 = 2, so v2 = v4 = 14 − 2 = <b>12</b>.</p></details>
+</div>
+
+<div class="box warn"><span class="label">Watch out: the goal is a guess</span>
+<p>FBA's answer is only as good as the goal we chose. "Build as much body as possible" is a fair guess for a baby worm that is growing fast. The worms in our data were <b>two-day-old adults that had been treated so they could not make eggs</b>. They were hardly growing at all. So "maximize growth" is a weak guess for them. A professor will ask about this. The new method (Part 11) avoids needing this guess.</p></div>
+
+<div class="box short"><span class="label">Part 4 in one breath</span>
+<p>The rules allow many options. FBA picks one by guessing the worm's goal and finding the allowed option that scores best. The best option always sits at a corner. If the guessed goal is wrong, the answer is wrong.</p></div>
+
+<!-- ============================================================ -->
+<h2 id="p5">Part 5. The problem of ties</h2>
+
+<p>Now add one more pipe to the toy worm: a <b>second way</b> to turn A into B. Call it pipe 2b. Real bodies are full of these. There is often more than one route between two chemicals.</p>
+<span class="math">Tank A:   v1 = v2 + v2b + v3
+Tank B:   v2 + v2b = v4</span>
+<p>The best body-building is still 8. But now look how many ways there are to get it:</p>
+<div class="tablewrap"><table>
+<tr><th>Option</th><th class="n">v2</th><th class="n">v2b</th><th class="n">v4 body</th></tr>
+<tr><td>All through pipe 2</td><td class="n">8</td><td class="n">0</td><td class="n">8</td></tr>
+<tr><td>Split evenly</td><td class="n">4</td><td class="n">4</td><td class="n">8</td></tr>
+<tr><td>All through pipe 2b</td><td class="n">0</td><td class="n">8</td><td class="n">8</td></tr>
+</table></div>
+<p>All three score 8. It is a <b>tie</b>. The computer will hand back one of them, and <b>which one it picks is an accident</b>. It depends on which corner it happened to start from.</p>
+
+<p>Suppose we then ask "how much flows through pipe 2?" The honest answer is "anywhere from 0 to 8, we cannot tell". The computer, though, will print a single number, like 8, and it looks like a real answer.</p>
+
+<div class="box warn"><span class="label">This actually happened in the project</span>
+<p>The real worm map has <b>311 pipes</b> whose flow can change without changing the growth score at all. The old method added up the flow in "fat-related" pipes and used that sum to draw lifespan curves. I gave the computer the exact same question twice, in a slightly different order. The fat sum came out as <b>1.000</b> one time and <b>0.933</b> the other. That is a 7% swing from nothing. The difference the old method blamed on the mutant gene was 0.4%. The accident was about twenty times bigger than the "result".</p></div>
+
+<h3>Two tools for dealing with ties</h3>
+
+<p><b>Tool 1: ask for the range, not one number.</b> For each pipe, ask the computer two questions: "Keeping the goal at its best score, what is the <i>smallest</i> this pipe's flow could be? What is the <i>largest</i>?" For pipe 2 the answers are 0 and 8. This is called <b>flux variability analysis</b>, or <b>FVA</b>. If the smallest and largest are the same, we know that pipe's flow for sure. If they are far apart, we know we do not know.</p>
+
+<p><b>Tool 2: break ties with a second goal.</b> After getting the best score, ask: "Among all the tied options, which one uses the least total flow?" The thinking is that a body does not waste effort running extra machines. This is called <b>parsimonious FBA</b>, or <b>pFBA</b>. ("Parsimonious" means "stingy".)</p>
+<p>Tool 2 helps, but it does not always finish the job. In the table above, every option has <code>v2 + v2b = 8</code>, so total flow is the same in all three. Still a tie. In the real worm, pFBA also left the fat sum undecided. So the new method will lean on Tool 1: <b>report ranges, and only trust differences that are bigger than the range</b>.</p>
+
+<div class="box try"><span class="label">Try it</span>
+<p>In the toy worm with pipe 2b, what range would FVA report for pipe 3? For pipe 4?</p>
+<details><summary>Answer</summary><p>Pipe 3 must be exactly 2 to reach the best score (any more would steal from building). Range: 2 to 2. Pipe 4 is the goal itself: 8 to 8. Those two are certain. Only pipes 2 and 2b are uncertain (0 to 8 each).</p></details>
+</div>
+
+<div class="box short"><span class="label">Part 5 in one breath</span>
+<p>Often many different sets of flows tie for the best score. The computer picks one by accident. Never trust a single flow number until you have checked its range.</p></div>
+
+<!-- ============================================================ -->
+<h2 id="p6">Part 6. Measuring genes: doublings and halvings</h2>
+
+<p>So far we have a map and rules, and nothing about mutants. The mutants enter through <b>gene measurements</b>.</p>
+
+<p>When a cell wants more of a pipe machine (enzyme), it makes more copies of that gene's message. The message is called <b>mRNA</b>. A lab tool called a <b>microarray</b> measures how much message there is for every gene. More message means the gene is "turned up". How much message a gene has is called its <b>expression</b>.</p>
+
+<p>Our data set (its catalog number is GSE52340) measured 47 batches of worms:</p>
+<div class="tablewrap"><table>
+<tr><th>Worm type</th><th class="n">Batches</th><th>Known lifespan</th></tr>
+<tr><td>Wild type (normal)</td><td class="n">9</td><td>normal</td></tr>
+<tr><td><i>rsks-1</i> mutant</td><td class="n">9</td><td>longer</td></tr>
+<tr><td><i>daf-2</i> mutant</td><td class="n">9</td><td>much longer</td></tr>
+<tr><td><i>daf-2 rsks-1</i> double mutant</td><td class="n">10</td><td>longest by far</td></tr>
+<tr><td><i>daf-16; daf-2 rsks-1</i> triple mutant</td><td class="n">10</td><td>short (the extra gain is lost)</td></tr>
+</table></div>
+<p>Every batch was raised the same way and collected at the same age (two-day-old adults). That is good news: the only planned difference between groups is the genes.</p>
+
+<h3>Why scientists count in doublings</h3>
+<p>Suppose a gene's message goes from 100 to 200. Another gene goes from 1,000 to 1,100. Both went up by 100. But the first one <b>doubled</b> and the second barely moved. For genes, the <i>ratio</i> matters, not the raw difference. The ratio is called the <b>fold change</b>:</p>
+<span class="math">fold change = mutant amount ÷ normal amount
+
+200 ÷ 100    = 2      (doubled)
+1100 ÷ 1000  = 1.1    (up a little)
+50 ÷ 100     = 0.5    (halved)</span>
+
+<p>Fold changes have an awkward shape. "Doubled" is 2 and "halved" is 0.5. Those are opposite changes of the same size, but 2 is a whole step above 1 while 0.5 is only half a step below it. To fix this, scientists count <b>how many doublings</b> happened. This count is called <b>log2</b> ("log base two").</p>
+<div class="tablewrap"><table>
+<tr><th class="n">Fold change</th><th>In words</th><th class="n">log2 (number of doublings)</th></tr>
+<tr><td class="n">8</td><td>doubled three times</td><td class="n">+3</td></tr>
+<tr><td class="n">4</td><td>doubled twice</td><td class="n">+2</td></tr>
+<tr><td class="n">2</td><td>doubled once</td><td class="n">+1</td></tr>
+<tr><td class="n">1</td><td>no change</td><td class="n">0</td></tr>
+<tr><td class="n">0.5</td><td>halved once</td><td class="n">−1</td></tr>
+<tr><td class="n">0.25</td><td>halved twice</td><td class="n">−2</td></tr>
+</table></div>
+<p>Now doubled is +1 and halved is −1. Opposite changes get opposite numbers, and no change is 0. To go back from log2 to a fold change, raise 2 to that power: <code>2^1 = 2</code>, <code>2^(−1) = 0.5</code>, <code>2^3 = 8</code>.</p>
+
+<p>The count does not have to be a whole number. The project's cutoff is a fold change of 1.5 (up by half). That is a bit more than half a doubling: <code>log2(1.5) = 0.585</code>. You will see the number 0.585 in the project's settings file. Now you know where it comes from.</p>
+
+<h3>A handy trick: dividing becomes subtracting</h3>
+<p>The data file already stores every measurement as a log2 number. In log2 land, a ratio turns into a subtraction:</p>
+<span class="math">log2(mutant ÷ normal) = log2(mutant) − log2(normal)</span>
+<p>Check with real numbers. Normal 100, mutant 400. Fold change is 4, so log2 is 2. Separately: log2(400) is about 8.64 and log2(100) is about 6.64. Subtract: 8.64 − 6.64 = 2. Same answer. So to get a gene's log2 fold change, the program just subtracts averages:</p>
+<span class="math">log2 fold change = (average of mutant batches) − (average of normal batches)</span>
+
+<div class="box try"><span class="label">Try it</span>
+<p>A gene's log2 values average 9.1 in the mutant and 8.05 in normal worms. What is the log2 fold change? Roughly what fold change is that?</p>
+<details><summary>Answer</summary><p>9.1 − 8.05 = <b>1.05</b>. A log2 of 1 is exactly a doubling, so 1.05 is a tiny bit more than double (about 2.07 times).</p></details>
+</div>
+
+<div class="box short"><span class="label">Part 6 in one breath</span>
+<p>We measure how loudly each gene is switched on. We compare mutant to normal as a ratio, and we count the ratio in doublings (log2) so that up and down are treated evenly.</p></div>
+
+<!-- ============================================================ -->
+<h2 id="p7">Part 7. Is a difference real, or just luck?</h2>
+
+<p>No two batches of worms give exactly the same reading, even if they are the same type. So when the mutant average differs from the normal average, we must ask: is the gene truly different, or did we just get lucky batches?</p>
+
+<h3>Step 1: the average</h3>
+<p>Take one gene, with four normal batches and four mutant batches (the real data has 9 or 10 of each; four keeps the arithmetic short).</p>
+<span class="math">Normal:  8.0   8.2   7.9   8.1     average = (8.0 + 8.2 + 7.9 + 8.1) ÷ 4 = 8.05
+Mutant:  9.0   9.3   8.9   9.2     average = (9.0 + 9.3 + 8.9 + 9.2) ÷ 4 = 9.10
+
+Difference of averages = 9.10 − 8.05 = 1.05</span>
+
+<h3>Step 2: the spread</h3>
+<p>How much do batches of the same type disagree with each other? Measure each batch's distance from its group average, square it (so that minus signs disappear and big misses count extra), add up, and divide by one less than the number of batches. The result is called the <b>variance</b>.</p>
+<span class="math">Normal distances from 8.05:   −0.05   +0.15   −0.15   +0.05
+Squared:                       0.0025  0.0225  0.0225  0.0025     sum = 0.05
+Variance = 0.05 ÷ (4 − 1) = 0.0167
+
+Mutant distances from 9.10:   −0.10   +0.20   −0.20   +0.10
+Squared:                       0.01    0.04    0.04    0.01       sum = 0.10
+Variance = 0.10 ÷ (4 − 1) = 0.0333</span>
+<p>(Why divide by 3 instead of 4? We used the same four numbers to work out the average, which makes them look slightly closer together than they really are. Dividing by one less corrects for that.)</p>
+
+<h3>Step 3: signal divided by noise</h3>
+<p>Now we build one number that says "how big is the difference compared with the wobble?" It is called the <b>t-statistic</b>.</p>
+<span class="math">            difference of averages
+t  =  ─────────────────────────────────────────────
+       square root of ( variance1 ÷ n1 + variance2 ÷ n2 )
+
+Bottom part:  0.0167 ÷ 4 + 0.0333 ÷ 4  =  0.00417 + 0.00833  =  0.0125
+              square root of 0.0125    =  0.112
+
+t = 1.05 ÷ 0.112 = 9.4</span>
+<p>The top is the <b>signal</b>. The bottom is the <b>noise</b>: how much the two averages would wobble by luck alone. Dividing variance by the number of batches (n) is what rewards us for measuring more batches: more batches means a steadier average. A t of 9.4 says the signal is more than nine times the noise. This version of the test, which lets the two groups have different spreads, is called <b>Welch's t-test</b>.</p>
+
+<h3>Step 4: the p-value</h3>
+<p>The <b>p-value</b> turns t into a chance. It answers one question:</p>
+<p style="margin-left:1.5em"><i>"If the gene were truly the same in both worm types, how often would luck alone give a t this big or bigger?"</i></p>
+<p>A t of 9.4 with this few batches gives a p-value of about 0.00015. That means luck alone would do this about 15 times in 100,000. So we doubt it was luck. A small p-value means "hard to explain by luck". The usual line is p below 0.05 (1 in 20).</p>
+
+<h3>Step 5: the many-tests trap</h3>
+<p>Here is a trap. We do not test one gene. We test 787. If nothing at all were going on, a "1 in 20" fluke would still show up in about <code>787 ÷ 20 ≈ 39</code> genes. We would get 39 false alarms.</p>
+<p>The fix is to make each gene pass a tougher test when many genes are tested. The method is named <b>Benjamini–Hochberg</b>. It produces a corrected number called the <b>q-value</b>. Here is how, with five genes:</p>
+<ol>
+<li>Sort the p-values from smallest to largest and number them 1, 2, 3...</li>
+<li>For each one: <code>q = p × (number of genes) ÷ (its rank)</code>.</li>
+</ol>
+<div class="tablewrap"><table>
+<tr><th class="n">Rank</th><th class="n">p</th><th>Sum</th><th class="n">q</th><th>q below 0.05?</th></tr>
+<tr><td class="n">1</td><td class="n">0.001</td><td>0.001 × 5 ÷ 1</td><td class="n">0.005</td><td>yes</td></tr>
+<tr><td class="n">2</td><td class="n">0.010</td><td>0.010 × 5 ÷ 2</td><td class="n">0.025</td><td>yes</td></tr>
+<tr><td class="n">3</td><td class="n">0.020</td><td>0.020 × 5 ÷ 3</td><td class="n">0.033</td><td>yes</td></tr>
+<tr><td class="n">4</td><td class="n">0.040</td><td>0.040 × 5 ÷ 4</td><td class="n">0.050</td><td>no (not below)</td></tr>
+<tr><td class="n">5</td><td class="n">0.300</td><td>0.300 × 5 ÷ 5</td><td class="n">0.300</td><td>no</td></tr>
+</table></div>
+<p>(One extra rule: a q-value is never allowed to be larger than the q-value of the next rank down. If it is, it gets lowered to match. It did not come up here.)</p>
+<p>What q means: if we accept every gene with q below 0.05, then about 5% of the genes on our accepted list are expected to be false alarms. This is called controlling the <b>false discovery rate</b>.</p>
+
+<h3>The project's two-part test</h3>
+<p>A gene counts as "changed" only if it passes <b>both</b>:</p>
+<span class="math">1. Big enough:   the change is more than 1.5-fold either way  (log2 fold change above +0.585 or below −0.585)
+2. Real enough:  q is below 0.05</span>
+<p>In the real data, most genes pass test 2 (between 336 and 538 of the 787 genes, depending on the mutant). The mutants really are very different from normal worms. Test 1 is the one that cuts the list down: only 40 to 179 genes change by more than 1.5-fold.</p>
+
+<div class="box try"><span class="label">Try it</span>
+<p>Gene X: log2 fold change +0.3, q = 0.001. Gene Y: log2 fold change −1.2, q = 0.20. Gene Z: log2 fold change −0.9, q = 0.01. Which count as "changed"?</p>
+<details><summary>Answer</summary><p>Only <b>Z</b>. X is real but too small (0.3 is under 0.585). Y is big but might be luck (q is over 0.05). Z is big enough (−0.9 is beyond −0.585) and real enough.</p></details>
+</div>
+
+<div class="box short"><span class="label">Part 7 in one breath</span>
+<p>Compare the size of a difference to how much batches wobble. Turn that into a chance of it being luck (p). Toughen the test because we check hundreds of genes (q). Keep genes whose change is both big and unlikely to be luck.</p></div>
+
+<!-- ============================================================ -->
+<h2 id="p8">Part 8. From genes to reactions</h2>
+
+<p>We now know which genes changed. But the map is made of pipes, not genes. We need a way to go from "this gene is down" to "this pipe is affected". Each pipe in the map comes with a little rule saying which genes build its machine. The rule is called a <b>GPR</b> (gene–protein–reaction rule). There are two kinds of link.</p>
+
+<h3>AND: parts of one machine</h3>
+<p>Some machines are built from several different parts, and each part comes from a different gene. The machine needs <b>all</b> of them. Think of a bicycle: you need a frame AND wheels AND a chain. If the factory makes 100 frames and 100 wheels but only 30 chains, you get 30 bicycles. The scarcest part sets the number.</p>
+<span class="math">AND rule:  machine amount = the SMALLEST of the parts
+           parts 100, 100, 30   →   30</span>
+
+<h3>OR: two machines that do the same job</h3>
+<p>Sometimes two different genes each build a complete machine that does the same job. Either one will do. Think of two checkout lanes at a shop. If one lane serves 100 people an hour and the other serves 50, the shop serves 150. Their work <b>adds up</b>.</p>
+<span class="math">OR rule:   total amount = the SUM of the machines
+           machines 100 and 50   →   150</span>
+
+<h3>Putting it to work</h3>
+<p>For each pipe, work out the machine amount in normal worms and in the mutant, then take the ratio. Example: a pipe served by two either-or machines.</p>
+<span class="math">Normal worm:   machine 1 = 100,  machine 2 = 50    total = 150
+Mutant worm:   machine 1 = 30,   machine 2 = 50    total = 80
+
+Pipe ratio = 80 ÷ 150 = 0.53     (this pipe's machinery fell to about half)</span>
+
+<div class="box warn"><span class="label">What the old method did instead (keep this in mind for Part 9)</span>
+<p>The old method did not add up amounts. It first turned each gene into a fold change, then for an OR rule took the <b>biggest fold change</b>. In the example, machine 1's fold change is 0.3 and machine 2's is 1.0 (unchanged). The biggest is 1.0. So the old method said "this pipe is unchanged", even though more than half its main machine was gone. It also treated every <i>unmeasured</i> gene as exactly 1.0, and 527 of the 1,314 genes are unmeasured. So almost any pipe with an either-or rule got marked "unchanged".</p></div>
+
+<div class="box try"><span class="label">Try it</span>
+<p>A pipe needs part P AND part Q. Normal worm: P = 80, Q = 60. Mutant: P = 20, Q = 60. What is the pipe ratio?</p>
+<details><summary>Answer</summary><p>Normal: the smallest of 80 and 60 is 60. Mutant: the smallest of 20 and 60 is 20. Ratio = 20 ÷ 60 = <b>0.33</b>. Notice that in the normal worm Q was the scarce part, and in the mutant P became the scarce part.</p></details>
+</div>
+
+<div class="box warn"><span class="label">Watch out: message is not machine</span>
+<p>We measured the gene's message (mRNA), not the finished machine, and not how fast the machine is running. More message usually means more machine, but not always, and a machine can sit idle. So a pipe ratio is a <b>hint</b> about the flow, not a measurement of it. This is the weakest link in the whole chain, in every method of this kind. We say so openly.</p></div>
+
+<div class="box short"><span class="label">Part 8 in one breath</span>
+<p>Each pipe has a rule naming its genes. Parts of one machine: take the smallest. Stand-in machines: add them up. Compare mutant to normal to get one ratio per pipe. Treat that ratio as a hint.</p></div>
+
+<!-- ============================================================ -->
+<h2 id="p9">Part 9. What the old method did, and four ways it broke</h2>
+
+<p>The old method is a version of a published idea called <b>E-Flux</b>. The idea is simple: if a pipe's machinery went down, make that pipe narrower; then run FBA again and see what changes.</p>
+<span class="math">new limit for a pipe = starting limit × pipe score
+
+pipe score 0.5  →  the pipe can carry half as much
+pipe score 1    →  no change
+pipe score 2    →  the pipe may carry twice as much</span>
+<p>Here is what went wrong, in the order it happened.</p>
+
+<h3>Break 1: shrinking a limit that was never in the way</h3>
+<p>Remember the placeholder limit of 1000 from Part 3. Say a pipe really carries a flow of 0.008, and its gene halves.</p>
+<span class="math">new limit = 1000 × 0.5 = 500
+
+Is 0.008 less than 500?  Yes.  Nothing changes.</span>
+<p>It is like lowering a speed limit from 1000 mph to 500 mph on a road where cars drive at 30. The first run of the old method gave mutants that were <b>exactly</b> identical to normal worms. The project's own notes record this honestly.</p>
+
+<h3>The patch: use what the normal worm could carry</h3>
+<p>The fix was to throw away 1000 and use a more realistic starting limit: the largest flow that pipe could carry in a normal worm growing at 90% or more of its best (found with the range tool, FVA, from Part 5). Then:</p>
+<span class="math">new limit = (largest flow in a near-best normal worm) × pipe score</span>
+<p>This is a sensible idea. But it brought three more problems that I found on review.</p>
+
+<h3>Break 2: every pipe got squeezed, even with no evidence</h3>
+<p>The new limit was applied to <b>every</b> pipe that has a gene rule, including pipes whose genes did not change at all (score 1). Out of 1,094 such pipes, <b>1,011 had their limit tightened</b>. And 294 pipes that the normal worm happened not to use were squeezed down to 0.000001, which is nearly shut.</p>
+<p>So the mutant was not being asked "what do your gene changes do?" It was being asked "what do your gene changes do, <i>if you are also forced to stay inside the normal worm's habits</i>?" Long-lived mutants are interesting exactly because they reroute their chemistry. This rule quietly forbids most rerouting.</p>
+
+<h3>Break 3: "turned down" was hidden, and "turned up" could never matter</h3>
+<p><b>Turned down was hidden.</b> This is the biggest-fold-change problem from Part 8. The <i>rsks-1</i> mutant has 15 genes that are clearly turned down. After the OR rule, the number of pipes marked "down" was <b>zero</b>.</p>
+<p><b>Turned up could never matter.</b> If a pipe's score is 2, its limit doubles. But the limit was already at least as big as anything the normal worm needs. Raising a ceiling nobody is touching changes nothing. So the 50 pipes marked "up" in <i>rsks-1</i> did nothing either.</p>
+<p>Together these two facts guarantee that <i>rsks-1</i> comes out identical to a normal worm, no matter what the data says. And it did. Real <i>rsks-1</i> worms are known to be smaller and slower-growing, so the method missed something well established.</p>
+
+<h3>Break 4: the result came from two pipes and a tie</h3>
+<p>For <i>daf-2</i>, the method reported growth falling from 0.07174 to 0.07166. That is a drop of 0.12%. I checked which limits the worm was actually pressing against. Out of 2,230 pipes, the answer was <b>two</b>. The other "228 pipes with changed flow" were mostly the tie problem from Part 5: the computer landed on a different, equally good corner.</p>
+
+<div class="box short"><span class="label">One good surprise</span>
+<p>I ran a test the old project never did. I took <i>daf-2</i>'s real list of gene scores and <b>shuffled</b> them onto random genes, 200 times, to see what "any old set of gene changes" would do. With random genes, growth crashed to about <b>37%</b> of normal. With the real genes, growth stayed at <b>99.9%</b>.</p>
+<p>That gap is large and it is not luck. It suggests the real mutant changes its genes in a way that carefully avoids the pipes it needs most. This might be the one solid finding in the old work. It needs more checking before we lean on it (Part 11).</p></div>
+
+<div class="box short"><span class="label">Part 9 in one breath</span>
+<p>The old method narrowed pipes according to gene changes. It squeezed pipes it had no evidence about, hid most "turned down" signals, could not respond to "turned up" at all, and reported differences that were mostly accidents of tie-breaking.</p></div>
+
+<!-- ============================================================ -->
+<h2 id="p10">Part 10. Lifespan curves</h2>
+
+<p>FBA describes one moment. It has no clock in it. So it cannot say anything about aging on its own. The old method bolted on a formula to turn FBA output into lifespan. To judge that, we first need to understand how lifespans are described.</p>
+
+<h3>The survival curve</h3>
+<p>Start with 100 worms on day 0. Each day, count how many are still alive, as a fraction of the starting number. Plot that against time. This is a <b>survival curve</b>. It starts at 1 (everyone alive) and falls to 0. The day it crosses 0.5 is the <b>median lifespan</b>: the day half the worms are gone.</p>
+
+<h3>Danger that grows with age</h3>
+<p>Define <b>danger</b> as the chance of dying in the next short while, given that you are alive now. Scientists call it the <b>hazard</b>. In 1825 a man named Benjamin Gompertz noticed that for adult animals, danger does not just rise with age. It <b>multiplies</b>. It doubles every so-many days, again and again.</p>
+<span class="math">danger at age t  =  B × e^(C × t)</span>
+<ul>
+<li><b>B</b> is the danger at the start (age 0). A bigger B means a riskier life from day one.</li>
+<li><b>C</b> is how fast danger grows. A bigger C means faster aging.</li>
+<li><b>e</b> is a fixed number, about 2.718. It is the natural choice for things that grow by multiplying. <code>e^(C × t)</code> means "e multiplied by itself C × t times". You do not need more than that here.</li>
+</ul>
+<p>With the old project's settings, B = 0.01 and C = 0.1:</p>
+<div class="tablewrap"><table>
+<tr><th class="n">Age t</th><th>C × t</th><th class="n">e^(C × t)</th><th class="n">Danger = 0.01 × that</th></tr>
+<tr><td class="n">0</td><td>0</td><td class="n">1.00</td><td class="n">0.010</td></tr>
+<tr><td class="n">10</td><td>1</td><td class="n">2.72</td><td class="n">0.027</td></tr>
+<tr><td class="n">20</td><td>2</td><td class="n">7.39</td><td class="n">0.074</td></tr>
+<tr><td class="n">30</td><td>3</td><td class="n">20.09</td><td class="n">0.201</td></tr>
+</table></div>
+<p>Danger starts at 1% and reaches 20% by age 30. Each extra 10 units of age multiplies it by 2.72.</p>
+
+<h3>From danger to the survival curve</h3>
+<p>If you add up all the danger a worm has faced from birth to age t, and feed that total into one more formula, you get the fraction still alive. The result is the <b>Gompertz survival curve</b>:</p>
+<span class="math">fraction alive at age t  =  e^( −(B ÷ C) × (e^(C × t) − 1) )</span>
+<p>It looks fierce. Take it in three small steps. For age 20, with B = 0.01 and C = 0.1:</p>
+<span class="math">Step 1:  e^(C × t) − 1     =  e^2 − 1  =  7.389 − 1  =  6.389
+Step 2:  (B ÷ C) × that    =  0.1 × 6.389            =  0.639      (total danger so far)
+Step 3:  e^(−0.639)                                  =  0.528
+
+About 53% of the worms are still alive at age 20.</span>
+<div class="tablewrap"><table>
+<tr><th class="n">Age</th><th class="n">Total danger so far</th><th class="n">Fraction alive</th></tr>
+<tr><td class="n">0</td><td class="n">0</td><td class="n">1.000</td></tr>
+<tr><td class="n">10</td><td class="n">0.172</td><td class="n">0.842</td></tr>
+<tr><td class="n">20</td><td class="n">0.639</td><td class="n">0.528</td></tr>
+<tr><td class="n">30</td><td class="n">1.909</td><td class="n">0.148</td></tr>
+<tr><td class="n">40</td><td class="n">5.360</td><td class="n">0.005</td></tr>
+</table></div>
+<svg viewBox="0 0 470 300" role="img" aria-label="Gompertz survival curve falling from 1 at age 0 to near 0 at age 40, crossing one half near age 20.7">
+  <g stroke="currentColor" stroke-width="1.5" fill="none">
+    <line x1="40" y1="260" x2="450" y2="260"/><line x1="40" y1="260" x2="40" y2="30"/>
+    <polyline stroke-width="2.5" points="40,40 80,53.9 120,74.8 160,104.7 200,143.8 240,188.1 280,227.4 320,251.2 360,259 400,260"/>
+    <line x1="40" y1="150" x2="205.7" y2="150" stroke-dasharray="5 4"/>
+    <line x1="205.7" y1="150" x2="205.7" y2="260" stroke-dasharray="5 4"/>
+  </g>
+  <text x="14" y="44">1.0</text><text x="14" y="154">0.5</text><text x="22" y="264">0</text>
+  <text x="36" y="278">0</text><text x="114" y="278">10</text><text x="194" y="278">20</text><text x="274" y="278">30</text><text x="354" y="278">40</text>
+  <text x="400" y="294">age →</text><text x="48" y="24">fraction alive</text>
+  <text x="212" y="144">half gone at age 20.7</text>
+</svg>
+<p>The curve stays high at first, then drops steeply, then trails off. Real worm survival curves have this shape, which is why the formula is popular. The median for these settings works out to 20.7.</p>
+
+<h3>What the old method did with it</h3>
+<p>It made one score per mutant, called Z, and used it to slow down aging:</p>
+<span class="math">Z = 0.5 × (mutant growth ÷ normal growth)  +  0.5 × (2 − mutant fat-flow ÷ normal fat-flow)
+
+mutant's C = 0.1 ÷ Z          (a bigger Z means slower aging)</span>
+<p>Plug in the double mutant's stored numbers (growth ratio 0.9988, fat-flow ratio 0.9963):</p>
+<span class="math">Z = 0.5 × 0.9988 + 0.5 × (2 − 0.9963)
+  = 0.4994 + 0.5019
+  = 1.0013
+
+C = 0.1 ÷ 1.0013 = 0.09987
+
+Median lifespan:   normal = 20.708      double mutant = 20.723</span>
+<p>That is a gain of <b>0.07%</b>. Real double-mutant worms live <b>several times</b> longer than normal worms. The two are not in the same universe.</p>
+
+<div class="box warn"><span class="label">Three reasons this formula is not a prediction</span>
+<ol>
+<li><b>It was tuned to the answer.</b> The <code>(2 − ...)</code> part was added after the first version ranked the mutants the wrong way round. The formula was flipped until the known order came out. A formula adjusted to match the answer cannot then be credited with predicting it.</li>
+<li><b>Its main input is noise.</b> The fat-flow number is the one that swung from 1.000 to 0.933 by accident (Part 5).</li>
+<li><b>Nothing in biology says so.</b> There is no known law that aging speed equals 0.1 divided by a growth-and-fat score. Also, the time axis has no units. The numbers happen to look like days. They are not days.</li>
+</ol>
+<p>The old code says in its own comments that this part is "illustrative, not validated". The trouble is that the website then shows it as "median lifespan".</p></div>
+
+<div class="box short"><span class="label">Part 10 in one breath</span>
+<p>A survival curve shows the fraction of worms still alive over time. The Gompertz formula describes it well with two numbers: starting danger (B) and how fast danger grows (C). It is a good way to <i>describe</i> real lifespan data. The old method misused it to <i>invent</i> lifespans.</p></div>
+
+<!-- ============================================================ -->
+<h2 id="p11">Part 11. The new method (a proposal)</h2>
+
+<div class="box warn"><span class="label">Status</span>
+<p>This part is a <b>plan</b>, not a finished design. Nothing here has been built or run yet. There are four choices marked <b>Decision</b> that we should make together once the math is clear to you. Where I name a published method, check the paper before quoting it to a professor.</p></div>
+
+<p>The new method makes a smaller, more honest claim and tries to back it up properly.</p>
+<div class="tablewrap"><table>
+<tr><th></th><th>Old claim</th><th>New claim</th></tr>
+<tr><td>What the model says</td><td>"This mutant will live this long."</td><td>"This mutant's chemistry probably shifts in these places, and here is how sure we are."</td></tr>
+<tr><td>Where lifespans come from</td><td>An invented formula</td><td>Real published experiments, shown as data</td></tr>
+<tr><td>How we check it</td><td>Does the ranking look right?</td><td>Does it beat random? Does it match things measured in real worms?</td></tr>
+</table></div>
+
+<h3>Step 1. Find which genes changed (kept from before)</h3>
+<p>Parts 6 and 7, unchanged: log2 fold change, t-test, q-value, both cutoffs. This part of the old work was sound.</p>
+
+<h3>Step 2. Turn genes into pipe ratios, without hiding anything</h3>
+<p>Part 8's rules, done on real amounts: smallest for AND, sum for OR, then mutant ÷ normal. Three extra rules:</p>
+<ul>
+<li>If a gene was not measured, leave it out of the sum. Do not pretend it is "unchanged".</li>
+<li>If <i>none</i> of a pipe's genes were measured, that pipe gets <b>no ratio</b>. We say nothing about it and place no squeeze on it.</li>
+<li>Only pipes with a clear, real change (Step 1's tests) get a ratio that counts.</li>
+</ul>
+<p><b>Decision 1:</b> for an AND rule with one part unmeasured, do we use the measured parts only, or skip the pipe? I lean toward using the measured parts and flagging the pipe as "less certain".</p>
+
+<h3>Step 3. Describe the normal worm with ranges</h3>
+<p>We need a starting picture of the normal worm's flows. Because of ties (Part 5), we record for every pipe its <b>range</b> (smallest and largest possible flow), plus one typical value from the least-total-flow tie-breaker.</p>
+<p><b>Decision 2:</b> what goal do we give the normal worm? The data came from adults that were not growing or laying eggs, so "maximize growth" is doubtful. The map offers several versions of the "body-building" recipe, including ones that leave out DNA, or stored fat. Options: (a) a recipe suited to non-growing adults, (b) no goal at all, just "eat this much and stay alive". We should test whether the final answers change much between these. If they do not, the choice does not matter and we can say so. If they do, we must say that instead.</p>
+
+<h3>Step 4. Find the mutant's flows by "closest match"</h3>
+<p>This is the heart of the new method, and it replaces pipe-squeezing. Each pipe that has a ratio gets a <b>target</b>:</p>
+<span class="math">target for a pipe = normal flow × pipe ratio</span>
+<p>Then we ask the computer:</p>
+<p style="margin-left:1.5em"><i>"Find flows that keep every tank level and obey the real limits, and that land as close to the targets as possible."</i></p>
+<p>"Close" is measured by the <b>miss</b> for each pipe: how far its flow is from its target, ignoring direction. We write the miss as <code>| flow − target |</code>. The two upright bars mean "the size of the gap, never negative". So <code>|4 − 6| = 2</code> and <code>|6 − 4| = 2</code>. The computer makes the <b>total miss</b> as small as it can.</p>
+
+<p><b>Toy example 1: targets that agree.</b> Normal toy worm: <code>v2 = 8</code>, <code>v3 = 2</code>. The mutant's pipe 2 machinery halved (ratio 0.5). Pipe 3 is unchanged (ratio 1).</p>
+<span class="math">Target for pipe 2 = 8 × 0.5 = 4
+Target for pipe 3 = 2 × 1   = 2
+
+Try v2 = 4, v3 = 2.  Balance needs v1 = 4 + 2 = 6, v4 = 4, v5 = 2.
+Food limit: 6 ≤ 10, fine.  Staying alive: 2 ≥ 2, fine.
+
+Total miss = |4 − 4| + |2 − 2| = 0 + 0 = 0      a perfect match</span>
+<p>The prediction: the mutant eats less (6 instead of 10) and builds less body (4 instead of 8). Notice we never told it what its goal was. The gene data and the balance rule did the work.</p>
+
+<p><b>Toy example 2: targets that fight.</b> Now suppose the data says pipe 2 halved (target 4) but pipe 4 is unchanged (target 8). The balance rule says <code>v2 = v4</code> always. Both targets cannot be hit.</p>
+<div class="tablewrap"><table>
+<tr><th class="n">v2 = v4</th><th class="n">Miss on pipe 2 (target 4)</th><th class="n">Miss on pipe 4 (target 8)</th><th class="n">Total miss</th></tr>
+<tr><td class="n">4</td><td class="n">0</td><td class="n">4</td><td class="n">4</td></tr>
+<tr><td class="n">5</td><td class="n">1</td><td class="n">3</td><td class="n">4</td></tr>
+<tr><td class="n">6</td><td class="n">2</td><td class="n">2</td><td class="n">4</td></tr>
+<tr><td class="n">8</td><td class="n">4</td><td class="n">0</td><td class="n">4</td></tr>
+<tr><td class="n">9</td><td class="n">5</td><td class="n">1</td><td class="n">6</td></tr>
+</table></div>
+<p>Everything from 4 to 8 ties with a total miss of 4. So the honest answer is "<code>v2</code> is somewhere between 4 and 8". The gene hints disagreed, and the method shows us the disagreement as a wide range instead of hiding it. That is what we want.</p>
+<p><b>Decision 3:</b> how to measure the miss. With plain gaps (above) we get ties and report ranges. If we <i>square</i> each gap first, big misses count extra, and the answer here would be exactly 6 (misses of 2 and 2 give 4 + 4 = 8, lower than any other choice). Squaring gives one tidy answer but can make us look more certain than we are. I lean toward plain gaps plus ranges. Also to settle: whether to measure misses in ordinary units or as ratios, since real flows differ in size a million-fold.</p>
+<p>A published method in this family is called ΔFBA ("delta FBA", Ravi and Gunawan, 2021). We would follow its general idea. I have not yet checked our exact plan against that paper line by line, and we should before citing it.</p>
+
+<h3>Step 5. Report ranges, and only trust what stands clear of them</h3>
+<p>For each pipe and each group of pipes, we report the mutant's range next to the normal worm's range.</p>
+<span class="math">Normal range 6 to 8,  mutant range 2 to 3   →   ranges do not overlap: a real predicted shift
+Normal range 0 to 8,  mutant range 1 to 7   →   ranges overlap: we cannot tell</span>
+<p>Pipes will be grouped by proper pathway lists, not by searching for the word "fat" in pipe names as the old method did.</p>
+
+<h3>Step 6. The shuffle test</h3>
+<p>For anything we want to claim, we ask "would random gene changes do the same?" Take the mutant's real gene ratios, deal them out to random genes, rerun, and repeat a few hundred times.</p>
+<span class="math">If the real result sits in the middle of the shuffled results   →   it is not special; do not claim it
+If fewer than 5 in 100 shuffles are as extreme as the real one  →   the real genes are doing something specific</span>
+<p>This is the same logic as the p-value in Part 7, done by brute force. It is how the "good surprise" in Part 9 was found, and the new method must pass it too.</p>
+
+<h3>Step 7. Check against real worms</h3>
+<p>This is what "grounded in reality" means. A model's output counts for something only when it matches a thing somebody measured without using the model. For these mutants, things that have been measured in labs include how much fat they store, how much oxygen they use, how big they grow, and which pathways the original paper reported as changed. For each one we write down, <b>before looking</b>, what the model says. Then we compare. We report the misses as plainly as the hits.</p>
+<p>The cleanest test of all: build the method using some worm types, then see whether it gets right a type it has never seen.</p>
+
+<h3>Step 8. Lifespan, done honestly</h3>
+<p>Lifespans come from the real experiments in the published paper. We fit the Gompertz curve from Part 10 to those real survival counts, which gives a real B and C for each worm type, in real days. The website shows these as <b>measured data</b>.</p>
+<p><b>Decision 4:</b> do we stop there, or also show whether any model output lines up with lifespan across the five worm types? With only five types, a pattern could easily be chance. If we show it, it must be labelled "a pattern in five points, not a prediction".</p>
+
+<div class="box short"><span class="label">Part 11 in one breath</span>
+<p>Find the changed genes. Turn them into pipe ratios without hiding anything. Ask for the balanced set of flows that best matches those ratios. Report ranges. Prove the result beats random shuffles. Compare with things measured in real worms. Take lifespans from real data.</p></div>
+
+<!-- ============================================================ -->
+<h2 id="p12">Part 12. Check yourself, professor questions, word list</h2>
+
+<h3>Can you explain these out loud?</h3>
+<p>If you can answer each one in a sentence or two without looking, you are ready.</p>
+<details><summary>What does S · v = 0 mean?</summary><p>Every chemical is made exactly as fast as it is used, so no tank fills up or runs dry. S is the table saying which reaction makes or uses which chemical; v is the list of flows.</p></details>
+<details><summary>What three things does FBA need?</summary><p>The balance rule, limits on each flow, and a guessed goal to maximize.</p></details>
+<details><summary>Why can't we trust a single flow number from FBA?</summary><p>Many different sets of flows can tie for the best score, and the computer returns one of them by accident. We need the range.</p></details>
+<details><summary>Why use log2 for gene changes?</summary><p>It counts doublings, so "doubled" (+1) and "halved" (−1) are equal and opposite, and no change is 0.</p></details>
+<details><summary>What is a q-value for?</summary><p>When hundreds of genes are tested, some look different by luck. The q-value toughens the test so only about 5% of the accepted genes are false alarms.</p></details>
+<details><summary>AND rule versus OR rule?</summary><p>AND: the machine needs every part, so the scarcest part sets the amount (take the smallest). OR: separate machines do the same job, so their amounts add.</p></details>
+<details><summary>Name two ways the old method broke.</summary><p>Any two of: it shrank limits that were far too big to matter; it squeezed every pipe, even with no evidence; it hid "turned down" genes behind unchanged or unmeasured partners; "turned up" could never have an effect; its differences were mostly tie-breaking accidents; its lifespan formula was tuned to the answer.</p></details>
+<details><summary>What do B and C mean in the Gompertz formula?</summary><p>B is the danger of dying at the start. C is how fast that danger multiplies with age.</p></details>
+<details><summary>What is the shuffle test?</summary><p>Give the real gene changes to random genes and rerun, many times. If the real result does not stand out from the shuffled ones, it is not a finding.</p></details>
+
+<h3>Questions a biology professor may ask</h3>
+<details><summary>"daf-2 and rsks-1 aren't metabolic enzymes. How are they in a metabolic model?"</summary><p>They are not in it, and we do not pretend they are. They are signalling genes. We capture their effect second-hand: the mutations change the expression of hundreds of metabolic genes, and those are what we feed to the model.</p></details>
+<details><summary>"mRNA level isn't enzyme activity, let alone flux."</summary><p>Agreed. That is the main weakness of every method like this. We treat expression as a hint, only use changes that are large and statistically solid, report ranges, and check predictions against measured phenotypes instead of taking them on trust.</p></details>
+<details><summary>"Why maximize growth in adult worms that aren't growing?"</summary><p>The old version did, and that was a weakness. The samples were FUDR-treated two-day-old adults. The new method finds the flows that best match the expression changes and does not need a growth goal for the mutant. For the normal reference we test more than one goal and report whether it matters.</p></details>
+<details><summary>"Does your model predict lifespan?"</summary><p>No. Steady-state flux models contain no time, so they cannot. The old version had a formula that drew lifespan curves, but it was tuned to reproduce the known order and gave a 0.07% gain where real worms show a several-fold gain. We removed it. Lifespans in the new version are published measurements.</p></details>
+<details><summary>"So what does it tell you?"</summary><p>Which parts of metabolism are predicted to shift in each mutant, how confident we are, whether that beats random gene changes, and whether it agrees with independent measurements. One early result worth following up: the real <i>daf-2</i> gene changes disturb the network's growth capacity far less than the same changes scattered at random.</p></details>
+<details><summary>"How do you know your result isn't an artifact?"</summary><p>Three guards: ranges instead of single solutions, so tie-breaking accidents cannot pose as results; shuffle tests against random genes; and comparison with phenotypes that were measured without the model.</p></details>
+<details><summary>"What are the weaknesses of the dataset?"</summary><p>One age, one temperature, one lab, whole-worm RNA (all tissues mixed together), microarray instead of sequencing, and only 787 of the model's 1,314 genes measured. The worms were also sterilized with FUDR, which itself affects metabolism.</p></details>
+
+<h3>Word list</h3>
+<div class="tablewrap"><table>
+<tr><th>Word</th><th>Plain meaning</th></tr>
+<tr><td>Metabolite</td><td>A chemical in the body. A tank.</td></tr>
+<tr><td>Reaction</td><td>A step that turns some chemicals into others. A pipe.</td></tr>
+<tr><td>Enzyme</td><td>The protein machine that makes a reaction go.</td></tr>
+<tr><td>Gene</td><td>The instructions for building a protein.</td></tr>
+<tr><td>Expression / mRNA</td><td>How much of a gene's message is present; how loudly the gene is switched on.</td></tr>
+<tr><td>Flux (v)</td><td>How much flows through a reaction per hour.</td></tr>
+<tr><td>Steady state</td><td>Every chemical is made as fast as it is used.</td></tr>
+<tr><td>Stoichiometric matrix (S)</td><td>The table showing which reaction makes or uses which chemical.</td></tr>
+<tr><td>Bound</td><td>The smallest or largest flow a reaction is allowed.</td></tr>
+<tr><td>Objective</td><td>The goal we assume the worm is maximizing.</td></tr>
+<tr><td>FBA</td><td>Flux balance analysis: find balanced, within-limits flows that best meet the goal.</td></tr>
+<tr><td>Linear program</td><td>A best-answer problem where all the rules are straight lines.</td></tr>
+<tr><td>FVA</td><td>Flux variability analysis: the smallest and largest each flow could be.</td></tr>
+<tr><td>pFBA</td><td>FBA plus a tie-breaker: use the least total flow.</td></tr>
+<tr><td>Fold change</td><td>Mutant amount divided by normal amount.</td></tr>
+<tr><td>log2</td><td>The number of doublings.</td></tr>
+<tr><td>Variance</td><td>How spread out a group of measurements is.</td></tr>
+<tr><td>t-statistic</td><td>Difference between groups divided by the noise.</td></tr>
+<tr><td>p-value</td><td>How often luck alone would give a difference this big.</td></tr>
+<tr><td>q-value</td><td>A p-value toughened for testing many genes at once.</td></tr>
+<tr><td>GPR</td><td>The rule linking genes to a reaction (AND / OR).</td></tr>
+<tr><td>E-Flux</td><td>The older method: narrow each pipe according to gene expression.</td></tr>
+<tr><td>Hazard</td><td>The danger of dying right now, given you are alive.</td></tr>
+<tr><td>Gompertz curve</td><td>A survival curve where danger multiplies steadily with age.</td></tr>
+<tr><td>Median lifespan</td><td>The age when half the group has died.</td></tr>
+<tr><td>Wild type</td><td>The normal, unmutated worm.</td></tr>
+<tr><td>FUDR</td><td>A chemical used to stop worms producing offspring during lifespan studies.</td></tr>
+<tr><td>iCEL1314</td><td>The published map of <i>C. elegans</i> metabolism used here.</td></tr>
+<tr><td>GSE52340</td><td>The catalog number of the gene-expression data set used here.</td></tr>
+</table></div>
+
+<p class="sub" style="margin-top:48px">Numbers about the old method come from the project's stored results and from two small test scripts saved next to this file in <code>experiments/</code>. Exact lifespan figures from the original paper (Chen et al., 2013, <i>Cell Reports</i>) have not been re-checked yet and are described here only as "several times longer".</p>
+
+</main>
+</body>
+</html>

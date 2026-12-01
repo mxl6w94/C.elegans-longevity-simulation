@@ -1,0 +1,6 @@
+genotype,mean_lifespan_change_pct,source,quote
+wild type,0,"Chen et al. 2013 Cell Rep 5:1600, PMC3904953 (reference strain N2)","reference"
+rsks-1,20,"Chen et al. 2013, Results, Figure 1A and Table S1","The rsks-1 and daf-2 single mutants increased mean lifespan by 20% and 169%, respectively"
+daf-2,169,"Chen et al. 2013, Results, Figure 1A and Table S1","The rsks-1 and daf-2 single mutants increased mean lifespan by 20% and 169%, respectively"
+daf-2 rsks-1,454,"Chen et al. 2013, Results and Figure 1A legend","454% extension compared to N2"
+daf-16; daf-2 rsks-1,,"Chen et al. 2013, Results, Figure 1A and Table S1","The daf-16 deletion fully suppressed the prolonged longevity phenotype by daf-2 rsks-1 (no number printed in text)"

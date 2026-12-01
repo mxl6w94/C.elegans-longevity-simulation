@@ -1,0 +1,13 @@
+                          rsks-1       daf-2  daf-2 rsks-1  daf-16; daf-2 rsks-1  NO-EVIDENCE clamp only
+rxn_scored            1094.00000  1094.00000    1094.00000            1094.00000              1094.00000
+rxn_down                 0.00000    59.00000      62.00000              11.00000                 0.00000
+rxn_up                  50.00000   105.00000     120.00000             121.00000                 0.00000
+bounds_changed_total  1011.00000  1015.00000    1014.00000            1016.00000              1011.00000
+growth_ratio             1.00000     0.99883       0.99880               1.00000                 1.00000
+lipid_ratio_stored       1.00000     0.99643       0.99633               1.00000                     NaN
+lipid_ratio_freshFBA     0.93284     0.92937       0.92927               0.93284                 0.93284
+lipid_ratio_pFBA         0.93284     0.92937       0.92927               0.93284                 0.93284
+changed_FBA            141.00000   284.00000     284.00000             144.00000               141.00000
+changed_pFBA            75.00000   238.00000     238.00000              75.00000                75.00000
+NULL daf-2: real growth ratio=0.99883 | random-gene: median=0.37229 min=0.10335 5%=0.12358 95%=0.59903 | frac random <= real: 1.000 | frac random ==1: 0.000 | 29s
+NULL daf-2 rsks-1: real growth ratio=0.99880 | random-gene: median=0.32989 min=0.10569 5%=0.15552 95%=0.52697 | frac random <= real: 1.000 | frac random ==1: 0.000 | 32s
