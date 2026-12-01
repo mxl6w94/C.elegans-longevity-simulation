@@ -1,0 +1,46 @@
+@startuml
+title Sprint 4 architecture
+skinparam componentStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName Arial
+left to right direction
+
+package "Inputs (read-only)" {
+  [iCEL1314.xml\nmetabolic model] as M
+  [GSE52340\nmicroarrays] as G
+  [KEGG pathway tables] as K
+  [published_lifespan.csv\nChen et al. 2013] as L
+}
+
+package "Model pipeline: rebuild/ (offline, ~1 h)" {
+  [run.py] as R
+  [wormstate\nexpression / network /\npathways / lifespan] as W
+}
+
+database "rebuild/results\n(CSV files)" as RES
+
+package "Docker container (gunicorn, non-root)" {
+  [Flask app\nweb/app.py] as A
+  [templates + static\nlifespan.js, Chart.js] as T
+}
+
+actor "User (browser)" as U
+
+package "GitHub Actions CI" {
+  [web tests] as C1
+  [model tests] as C2
+  [Semgrep] as C3
+  [Docker build +\nsmoke test] as C4
+}
+
+M --> R
+G --> R
+K --> R
+R --> W
+W --> RES
+RES --> A
+L --> A
+A --> T
+U --> A : GET /, /api/lifespan,\n/api/genes
+C4 ..> A : builds + checks
+@enduml
