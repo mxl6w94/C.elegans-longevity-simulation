@@ -360,10 +360,12 @@ def _git(*args):
 p("Commit history (from git). All-time commits per author, all branches:", size=10)
 code(_git("shortlog", "-sn", "--all"), 9)
 p("Sprint 4 commits on the sprint-4 branch:", size=10)
-code(_git("log", "--format=%h %ad %an  %s", "--date=short", "main..sprint-4"), 8)
+code(_git("log", "--format=%h %ad %an  %s", "--date=format-local:%Y-%m-%d %H:%M", "main..sprint-4"), 8)
 p("All Sprint 4 code was committed from Michael's machine with an AI assistant (Claude Code), so every "
   "sprint-4 commit carries Michael's name and a Claude co-author line. Story ownership, review and testing "
-  "followed the roles in the table above.", size=10)
+  "followed the roles in the table above. GitHub shows these commits as Dec 1 because it uses UTC; in local "
+  "time (EST) all story work was committed by 23:59 on Nov 30, and only the report itself was committed at "
+  "00:05 on Dec 1.", size=10)
 image(SHOTS / "commits_sprint4.png", 6.2, "Commit history on the sprint-4 branch (GitHub).")
 
 # ------------------------------------------------------- 10. AI use --
