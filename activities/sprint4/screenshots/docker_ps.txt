@@ -1,0 +1,2 @@
+celegans-web Up About a minute (healthy) 0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
+celegans-web:latest 389MB

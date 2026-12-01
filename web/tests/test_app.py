@@ -32,6 +32,16 @@ class SecurityTests(unittest.TestCase):
                 self.assertEqual(r.headers["X-Frame-Options"], "DENY")
                 self.assertEqual(r.headers["Referrer-Policy"], "no-referrer")
 
+    def test_zap_headers(self):
+        """Headers added after the OWASP ZAP baseline scan (alerts 10063, 90004, 10049)."""
+        r = client.get("/", query_string={"genes": "daf-2", "show": 1})
+        self.assertIn("camera=()", r.headers["Permissions-Policy"])
+        self.assertEqual(r.headers["Cross-Origin-Opener-Policy"], "same-origin")
+        self.assertEqual(r.headers["Cross-Origin-Resource-Policy"], "same-origin")
+        self.assertEqual(r.headers["Cross-Origin-Embedder-Policy"], "require-corp")
+        self.assertEqual(r.headers["Cache-Control"], "no-store")
+        self.assertNotEqual(client.get("/static/css/main.css").headers.get("Cache-Control"), "no-store")
+
     def test_path_traversal_is_blocked(self):
         for url in ["/static/../app.py", "/static/..%2fapp.py", "/static/%2e%2e/app.py",
                     "/static/..%5capp.py", "/static/....//app.py"]:

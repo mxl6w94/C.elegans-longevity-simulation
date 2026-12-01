@@ -81,6 +81,13 @@ SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
+    # Added after the Sprint 4 OWASP ZAP scan (alerts 10063 and 90004):
+    # the page needs no camera, microphone, location or payment access, and
+    # every resource it loads is from this site, so cross-origin use is closed.
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Cross-Origin-Embedder-Policy": "require-corp",
 }
 
 
@@ -88,6 +95,11 @@ SECURITY_HEADERS = {
 def add_security_headers(response):
     for name, value in SECURITY_HEADERS.items():
         response.headers.setdefault(name, value)
+    # ZAP alert 10049: pages and API answers had no caching rule, so a shared cache
+    # could keep an old copy after the results are updated. Static files are left
+    # to the browser's normal revalidation.
+    if not request.path.startswith("/static/"):
+        response.headers.setdefault("Cache-Control", "no-store")
     return response
 
 
